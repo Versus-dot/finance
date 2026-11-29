@@ -1,4 +1,4 @@
-// ===== app.js v45 | ЧАСТЬ 1/2 =====
+// ===== app.js v46 | ЧАСТЬ 1/2 =====
 const KEY='financeApp_v25';
 const ACC_TYPES={debit:'Дебетовая карта',credit:'Кредитная карта',brokerage:'Брокерский',iis:'ИИС',pds:'ПДС',deposit:'Вклад',savings:'Накопительный',crypto_wallet:'Криптокошелек',crypto_exchange:'Криптобиржа',cash:'Наличные',invest_kopilka:'Инвесткопилка',finu_wallet:'Кошелёк Финуслуги'};
 const TERMS={indefinite:'Бессрочный','14d':'14 дней','3m':'3 мес','6m':'6 мес','12m':'1 год','24m':'2 года'};
@@ -335,7 +335,7 @@ function openAccrueInterestModal(accId){
     if(!(rate>0)){toast('Сначала укажите ставку в счёте');return;}
     const base=(acc.type==='finu_wallet'&&acc.finuKind==='simple')?(acc.initialBalance||0):(acc.balance||0);
     const suggested=Math.round(base*rate/100/12*100)/100;
-    openModal(`<div class="modal-header"><h2>Начислить % — ${esc(acc.name)}</h2><button class="btn-icon" onclick="closeModal();openAccountModal('${accId}')">✕</button></div><div style="font-size:12px;color:var(--muted);margin-bottom:10px;">Ставка: ${rate}%. База для расчёта: ${fmt(base)}. Формула: база × ставка / 100 / 12. Сумму можно поправить вручную.</div><form id="accrueForm"><div class="form-row"><div class="form-group"><label>Сумма процентов (₽)</label><input id="accrueAmount" type="number" step="0.01" min="0.01" value="${suggested}" required></div><div class="form-group"><label>Дата</label><input id="accrueDate" type="date" value="${today()}" required></div></div><button type="submit" class="btn-primary btn-block">Создать доход</button></form>`);
+    openModal(`<div class="modal-header"><h2>Начислить % — ${esc(acc.name)}</h2><button class="btn-icon" onclick="closeModal();openAccountModal('${accId}')">✕</button></div><div style="font-size:12px;color:var(--muted);margin-bottom:10px;">Ставка: ${rate}%. База для расчёта: ${fmt(base)}. <br><br><span style="color:var(--muted); font-size:11px;">Расчетная сумма за 1 месяц: база × ставка / 12. Это лишь ориентир, так как банки начисляют проценты по разным правилам (за весь срок, с капитализацией и т.д.). Пожалуйста, сверьтесь с приложением банка и при необходимости измените сумму и дату вручную.</span></div><form id="accrueForm"><div class="form-row"><div class="form-group"><label>Сумма процентов (₽)</label><input id="accrueAmount" type="number" step="0.01" min="0.01" value="${suggested}" required></div><div class="form-group"><label>Дата</label><input id="accrueDate" type="date" value="${today()}" required></div></div><button type="submit" class="btn-primary btn-block">Создать доход</button></form>`);
     $('accrueForm').onsubmit=(e)=>{
         e.preventDefault();
         const amt=parseFloat($('accrueAmount').value);
