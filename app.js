@@ -1,4 +1,4 @@
-// ===== app.js v44 | ЧАСТЬ 1/2 =====
+// ===== app.js v45 | ЧАСТЬ 1/2 =====
 const KEY='financeApp_v25';
 const ACC_TYPES={debit:'Дебетовая карта',credit:'Кредитная карта',brokerage:'Брокерский',iis:'ИИС',pds:'ПДС',deposit:'Вклад',savings:'Накопительный',crypto_wallet:'Криптокошелек',crypto_exchange:'Криптобиржа',cash:'Наличные',invest_kopilka:'Инвесткопилка',finu_wallet:'Кошелёк Финуслуги'};
 const TERMS={indefinite:'Бессрочный','14d':'14 дней','3m':'3 мес','6m':'6 мес','12m':'1 год','24m':'2 года'};
@@ -294,7 +294,7 @@ function openAccountModal(id,bankId){window._currentDraftId = id;window._current
         else{bankOpts+=`<option value="${b.id}" ${bid===b.id?'selected':''}>${esc(b.name)}</option>`;}
     });
     const accrueBtn=(isEdit&&(acc.type==='deposit'||acc.type==='savings'||acc.type==='finu_wallet'))
-        ?`<button type="button" class="btn-secondary btn-block" style="margin-bottom:8px" onclick="closeModal();openAccrueInterestModal('${id}')">📈 Начислить %</button>`
+        ?`<button type="button" class="btn-secondary btn-block" style="margin-bottom:8px" onclick="window.openAccrueInterestModalSafe('${id}')">📈 Начислить %</button>`
         :'';
     openModal(`<div class="modal-header"><h2>${isEdit?'Счёт':'Новый счёт'}</h2><button class="btn-icon" onclick="closeModal()">✕</button></div>${isEdit?`<div style="background:var(--card2);padding:12px;border-radius:10px;margin-bottom:14px;display:flex;justify-content:space-between;align-items:center;"><div><div style="font-size:12px;color:var(--muted);margin-bottom:4px;">${acc.type==='credit'?'Доступный остаток':'Текущий баланс'}</div><div style="font-weight:700;font-size:16px;color:var(--text);">${fmt(accValue(acc))}</div></div><button type="button" class="btn-secondary btn-small" onclick="openReconcileModal('${id}')">⚖️ Скорректировать</button></div>${accrueBtn}`:''}<form id="accForm"><div class="form-group"><label>Банк / Платформа</label><select id="accBank">${bankOpts}</select></div><div class="form-group"><label>Название счёта</label><input id="accName" value="${esc(form.name)}" placeholder="Например, Зарплатная карта" required></div><div class="form-group"><label>Тип</label><select id="accType">${Object.entries(ACC_TYPES).map(([k,v])=>`<option value="${k}" ${form.type===k?'selected':''}>${v}</option>`).join('')}</select></div><div class="form-row"><div class="form-group"><label id="accBalanceLabel">Начальный баланс (₽)</label><input id="accBalance" type="number" step="0.01" value="${form.initialBalance!==undefined?form.initialBalance:form.balance}" required></div><div class="form-group"><label>Валюта</label><select id="accCurrency"><option value="RUB" ${form.currency==='RUB'?'selected':''}>₽</option><option value="USDT" ${form.currency==='USDT'?'selected':''}>USDT</option></select></div></div><div id="depositFields" style="display:none"><div class="form-row"><div class="form-group"><label>Ставка %</label><input id="accRate" type="number" step="0.01" value="${form.rate||''}"></div><div class="form-group"><label>Срок</label><select id="accTerm">${Object.entries(TERMS).map(([k,v])=>`<option value="${k}" ${form.term===k?'selected':''}>${v}</option>`).join('')}</select></div></div><div class="form-group"><label>Дата открытия</label><input id="accOpenedAt" type="date" value="${form.openedAt||''}"></div></div><div id="finuKindFields" style="display:none"><div class="form-group"><label>Тип кошелька Финуслуги</label><select id="accFinuKind"><option value="savings" ${form.finuKind==='savings'?'selected':''}>Накопительный</option><option value="simple" ${form.finuKind==='simple'?'selected':''}>Простой</option></select></div></div><div id="creditFields" style="display:none"><div class="form-row"><div class="form-group"><label>Кредитный лимит</label><input id="accCreditLimit" type="number" value="${form.creditLimit||''}"></div><div class="form-group"><label>Льготный период до</label><input id="accGracePeriod" type="date" value="${form.gracePeriod||''}"></div></div></div><div class="form-group"><label><input type="checkbox" id="accCushion" style="width:auto;margin-right:8px" ${form.inCushion?'checked':''}>⭐ В подушку безопасности</label></div><div class="form-group"><label><input type="checkbox" id="accTransit" style="width:auto;margin-right:8px" ${form.isTransit?'checked':''}>Транзитный (не считать накоплением)</label></div><button type="submit" class="btn-primary btn-block">${isEdit?'Сохранить':'Добавить'}</button>${isEdit?`<button type="button" class="btn-danger btn-block" style="margin-top:8px" onclick="deleteAccount('${id}')">Удалить</button>`:''}</form>`);
     const typeSel=$('accType');
@@ -320,6 +320,13 @@ function openAccountModal(id,bankId){window._currentDraftId = id;window._current
     };
 }
 function deleteAccount(id){const backup=JSON.parse(JSON.stringify(S.accounts));S.accounts=S.accounts.filter(a=>a.id!==id);save();renderAll();closeModal();toast('Счёт удален',()=>{S.accounts=backup;save();renderAll();},'Отменить');}
+
+function openAccrueInterestModalSafe(accId) {
+    closeModal();
+    setTimeout(function() {
+        openAccrueInterestModal(accId);
+    }, 100);
+};
 
 function openAccrueInterestModal(accId){
     const acc=getAcc(accId);
