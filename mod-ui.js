@@ -630,7 +630,7 @@
             html += `<div class="bottom-panel" style="padding:10px 14px;border-top:1px solid var(--border);display:flex;gap:8px;flex-wrap:wrap;justify-content:space-between;"><div style="display:flex;gap:8px;"><button class="btn-secondary btn-small" onclick="openAccountModal(null,'${b.id}')">+ Счёт</button>${b.isPlatform?`<button class="btn-secondary btn-small" onclick="openSubBankModal('${b.id}')">+ Банк платформы</button>`:''}</div><div style="display:flex;gap:4px;"><button class="btn-icon" onclick="openBankModal('${b.id}')" title="Редактировать банк">✏️</button>${!b.isPlatform?`<button class="btn-icon" onclick="deleteBank('${b.id}')" title="Удалить банк">🗑</button>`:''}</div></div></div></div>`;
         });
         html += `</div>`;
-        html += `<button class="btn-secondary btn-block" style="margin-top:12px" onclick="window.toggleArchiveView()">${showArch?'Скрыть архив':'Показать архив'}</button>`;
+        html += `<button class="btn-secondary btn-block" style="margin-top:12px" onclick="window.openArchiveModal()">📦 Показать архив</button>`;
         el.innerHTML = html;
         if (typeof Sortable !== 'undefined') {
             const banksContainer = document.getElementById('banksSortable');
@@ -638,4 +638,75 @@
             document.querySelectorAll('.bank-accounts-list').forEach(container => { new Sortable(container, { animation: 150, group: { name: 'accounts', pull: false, put: false }, handle: '.drag-handle', filter: 'button, input, select, .sub-bank-section, .bottom-panel', onEnd: function() { const items = container.querySelectorAll(':scope > [data-acc-id]'); items.forEach((item, index) => { const id = item.dataset.accId; const a = getAcc(id); if (a) a.order = index; }); save(); renderAll(); } }); });
         }
     };
+
+    // ===== АРХИВ СЧЕТОВ =====
+    window.openArchiveModal = function() {
+        const archivedAccs = S.accounts.filter(a => a.archived);
+        if (!archivedAccs.length) { toast('Архив пуст 🗂'); return; }
+        
+        let html = `<div class="modal-header"><h2>Архивные счета</h2><button class="btn-icon" onclick="closeModal()">✕</button></div>`;
+        
+        // Группировка по банкам
+        const groups = {};
+        archivedAccs.forEach(acc => {
+            if (!groups[acc.bankId]) groups[acc.bankId] = [];
+            groups[acc.bankId].push(acc);
+        });
+
+        for (const [bankId, accs] of Object.entries(groups)) {
+            const bank = getBank(bankId);
+            if (!bank) continue;
+            
+            html += `<div class="bank-section" style="margin-bottom:12px; opacity:0.9;">`;
+            html += `<div class="bank-header" style="padding:12px; font-weight:700; display:flex; align-items:center; gap:8px;">
+                        <span style="width:10px;height:10px;border-radius:50%;background:${bank.color||'#888'};"></span>
+                        ${esc(bank.name)}
+                     </div>`;
+            html += `<div style="padding:8px 12px;">`;
+            
+            accs.forEach(acc => {
+                const hasTx = S.transactions.some(t => t.accountId === acc.id || t.toAccountId === acc.id);
+                html += `
+                    <div style="display:flex; justify-content:space-between; align-items:center; padding:10px 0; border-bottom:1px solid var(--border);">
+                        <div>
+                            <div style="font-weight:600; font-size:14px;">${esc(acc.name)}</div>
+                            <div style="font-size:12px; color:var(--muted);">${fmt(accValue(acc))}</div>
+                        </div>
+                        <div style="display:flex; gap:6px;">
+                            <button class="btn-secondary btn-small" onclick="window.restoreArchivedAccount('${acc.id}')" title="Вернуть из архива">↩ Вернуть</button>
+                            <button class="btn-danger btn-small" ${hasTx ? 'disabled style="opacity:0.5; cursor:not-allowed;"' : ''} onclick="${hasTx ? `toast('Нельзя удалить: есть операции')` : `window.deleteArchivedAccount('${acc.id}')`}">🗑 Удалить</button>
+                        </div>
+                    </div>
+                `;
+            });
+            html += `</div></div>`;
+        }
+        
+        openModal(html);
+    };
+
+    window.restoreArchivedAccount = function(id) {
+        const acc = getAcc(id);
+        if (!acc) return;
+        acc.archived = false;
+        save();
+        renderAll();
+        closeModal();
+        toast('Счёт возвращен из архива');
+    };
+
+    window.deleteArchivedAccount = function(id) {
+        const acc = getAcc(id);
+        if (!acc) return;
+        const hasTx = S.transactions.some(t => t.accountId === id || t.toAccountId === id);
+        if (hasTx) { toast('Нельзя удалить: по счёту есть операции. Его можно только архивировать.'); return; }
+        if (confirm('Удалить счёт навсегда? Это действие нельзя отменить.')) {
+            S.accounts = S.accounts.filter(a => a.id !== id);
+            save();
+            renderAll();
+            closeModal();
+            toast('Счёт удален навсегда');
+        }
+    };
+    // ===== КОНЕЦ БЛОКА АРХИВА =====
 })();
