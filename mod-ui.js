@@ -595,7 +595,7 @@
             const subBanks = filterBanksForDisplay(S.banks.filter(sb => sb.parentId === b.id)).sort((a,b) => (a.order||0) - (b.order||0));
             let total = 0;
             accs.forEach(a => { const v = accValue(a); if (a.type === 'credit') { const limit = a.creditLimit || 0; total += Math.max(0, v - limit); } else { total += v; } });
-            subBanks.forEach(sb => { filterAccountsForDisplay(S.accounts.filter(a => a.bankId === sb.id && (showArch || !a.archived))).forEach(a => { const v = accValue(a); if (a.type === 'credit') { const limit = a.creditLimit || 0; total += Math.max(0, v - limit); } else { total += v; } }); });
+            subBanks.forEach(sb => { filterAccountsForDisplay(S.accounts.filter(a => a.bankId === sb.id && !a.archived && (S.ui.showHidden || !a.hidden))).forEach(a => { const v = accValue(a); if (a.type === 'credit') { const limit = a.creditLimit || 0; total += Math.max(0, v - limit); } else { total += v; } }); });
             const collapsed = S.ui.collapsedBanks.includes(b.id);
             html += `<div class="bank-section" data-bank-id="${b.id}">
                 <div class="bank-header" onclick="toggleBankAccs('${b.id}')" style="cursor:pointer">
