@@ -1033,7 +1033,7 @@
         rows.forEach((row, i) => {
             // === СТРОКА-ЗАГОЛОВОК ===
             if (row.type === 'header') {
-                tableHtml += `<tr style="background:var(--bg2);"><td colspan="${periods.length + 2}" style="padding: 8px 10px; font-size: 11px; font-weight: 800; color: var(--muted); text-align: left; letter-spacing: 1px; border-bottom: 1px solid var(--border); position: sticky; left: 0; z-index: 4;">${row.label}</td></tr>`;
+                tableHtml += `<tr style="background:var(--bg2);"><td colspan="${periods.length + 2}" style="padding: 8px 10px; font-size: 11px; font-weight: 800; color: var(--muted); text-align: left; letter-spacing: 1px; border-bottom: 1px solid var(--border); position: sticky; left: 0; z-index: 4;"><div style="position: sticky; left: 50%; transform: translateX(-50%); width: max-content; display: inline-block;">${row.label}</div></td></tr>`;
                 return;
             }
 
