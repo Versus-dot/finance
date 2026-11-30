@@ -587,10 +587,7 @@
 
     window.renderAccounts = function() {
         const el = document.getElementById('page-accounts'); if (!el) return;
-        const showArch = S.ui.showArchived;
-        console.log('[RENDER] showArchived=', showArch);
         let html = `<button class="btn-primary btn-block" style="margin-bottom:12px" onclick="openBankModal()">+ Добавить банк</button>`;
-        if (showArch) html += `<div style="font-size:12px; color:var(--muted); text-align:center; margin-bottom:12px;">Показаны архивные счета (они выделены серым)</div>`;
         const topBanks = filterBanksForDisplay(S.banks.filter(b => !b.parentId)).sort((a,b) => (a.order||0) - (b.order||0));
         html += `<div id="banksSortable">`;
         topBanks.forEach(b => {
@@ -633,7 +630,7 @@
         html += `</div>`;
         html += `<div style="display:flex; gap:8px; margin-top:12px;">
     <button class="btn-secondary btn-block" onclick="window.openArchiveModal()">📦 Архив</button>
-    <button class="btn-secondary btn-block" onclick="S.ui.showHidden=!S.ui.showHidden; save(); renderAccounts();">
+    <button class="btn-secondary btn-block" onclick="window.toggleHiddenAccounts()">
         ${S.ui.showHidden ? '🙈 Скрыть скрытые' : '👁‍🗨 Скрытые счета'}
     </button>
 </div>`;
@@ -714,5 +711,24 @@
             toast('Счёт удален навсегда');
         }
     };
+
+    // ===== АВТОРАСКРЫТИЕ БАНКОВ СО СКРЫТЫМИ СЧЕТАМИ =====
+    window.toggleHiddenAccounts = function() {
+        S.ui.showHidden = !S.ui.showHidden;
+        if (S.ui.showHidden) {
+            const banksWithHidden = new Set();
+            S.accounts.filter(a => a.hidden && !a.archived).forEach(a => {
+                banksWithHidden.add(a.bankId);
+                const bank = S.banks.find(b => b.id === a.bankId);
+                if (bank && bank.parentId) banksWithHidden.add(bank.parentId);
+            });
+            if (banksWithHidden.size > 0) {
+                S.ui.collapsedBanks = S.ui.collapsedBanks.filter(id => !banksWithHidden.has(id));
+            }
+        }
+        save();
+        renderAccounts();
+    };
+
     // ===== КОНЕЦ БЛОКА АРХИВА =====
 })();
