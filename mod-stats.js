@@ -1209,9 +1209,9 @@
             </div>
 
             <div class="card">
-                <div style="font-weight:700;margin-bottom:8px;cursor:pointer;display:flex;justify-content:space-between;align-items:center;" onclick="window.toggleSnapshotsView()">
+                <div style="font-weight:700;margin-bottom:8px;cursor:pointer;display:flex;align-items:center;gap:8px;" onclick="window.toggleSnapshotsView()">
+                    <span id="snapshotsArrow" style="font-size:14px;color:var(--text);">${window._statsUI.snapshotsOpen ? '▼' : '▶'}</span>
                     <span>Отчёт (снимки)</span>
-                    <span id="snapshotsArrow" style="font-size:12px;color:var(--muted);">${window._statsUI.snapshotsOpen ? '▼' : '▶'}</span>
                 </div>
                 <div id="snapshotsContainer" style="display:${window._statsUI.snapshotsOpen ? 'block' : 'none'};">
                     ${snapHTML}
