@@ -362,7 +362,8 @@
     window.renderAccountRow = function(a, bank) {
         let html = prevRenderAccountRow(a, bank);
         if (html.includes('class="account-row"')) {
-            html = html.replace('class="account-row"', `class="account-row" data-acc-type="${a.type}"`);
+            let extraClass = a.hidden ? ' is-hidden' : '';
+            html = html.replace('class="account-row"', `class="account-row${extraClass}" data-acc-type="${a.type}"`);
         }
         return html;
     };
@@ -593,7 +594,7 @@
         const topBanks = filterBanksForDisplay(S.banks.filter(b => !b.parentId)).sort((a,b) => (a.order||0) - (b.order||0));
         html += `<div id="banksSortable">`;
         topBanks.forEach(b => {
-            const accs = filterAccountsForDisplay(S.accounts.filter(a => a.bankId === b.id && (showArch || !a.archived))).sort((a,b) => (a.order||0) - (b.order||0));
+            const accs = filterAccountsForDisplay(S.accounts.filter(a => a.bankId === b.id && !a.archived && (S.ui.showHidden || !a.hidden))).sort((a,b) => (a.order||0) - (b.order||0));
             const subBanks = filterBanksForDisplay(S.banks.filter(sb => sb.parentId === b.id)).sort((a,b) => (a.order||0) - (b.order||0));
             let total = 0;
             accs.forEach(a => { const v = accValue(a); if (a.type === 'credit') { const limit = a.creditLimit || 0; total += Math.max(0, v - limit); } else { total += v; } });
@@ -610,7 +611,7 @@
                 </div>
                 <div class="bank-accounts-list" data-bank-id="${b.id}" style="${collapsed?'display:none':''}">`;
             subBanks.forEach(sb => {
-                const sbAccs = filterAccountsForDisplay(S.accounts.filter(a => a.bankId === sb.id && (showArch || !a.archived))).sort((a,b) => (a.order||0) - (b.order||0));
+                const sbAccs = filterAccountsForDisplay(S.accounts.filter(a => a.bankId === sb.id && !a.archived && (S.ui.showHidden || !a.hidden))).sort((a,b) => (a.order||0) - (b.order||0));
                 const sbCollapsed = S.ui.collapsedBanks.includes(sb.id);
                 html += `<div class="sub-bank-section" data-bank-id="${sb.id}" style="padding-left:14px;border-left:2px solid ${sb.color};margin-left:14px;margin-top:8px;">
                     <div style="font-weight:600;font-size:13px;margin-bottom:4px;display:flex;justify-content:space-between;align-items:center;cursor:pointer;" onclick="toggleBankAccs('${sb.id}')">
@@ -630,7 +631,12 @@
             html += `<div class="bottom-panel" style="padding:10px 14px;border-top:1px solid var(--border);display:flex;gap:8px;flex-wrap:wrap;justify-content:space-between;"><div style="display:flex;gap:8px;"><button class="btn-secondary btn-small" onclick="openAccountModal(null,'${b.id}')">+ Счёт</button>${b.isPlatform?`<button class="btn-secondary btn-small" onclick="openSubBankModal('${b.id}')">+ Банк платформы</button>`:''}</div><div style="display:flex;gap:4px;"><button class="btn-icon" onclick="openBankModal('${b.id}')" title="Редактировать банк">✏️</button>${!b.isPlatform?`<button class="btn-icon" onclick="deleteBank('${b.id}')" title="Удалить банк">🗑</button>`:''}</div></div></div></div>`;
         });
         html += `</div>`;
-        html += `<button class="btn-secondary btn-block" style="margin-top:12px" onclick="window.openArchiveModal()">📦 Показать архив</button>`;
+        html += `<div style="display:flex; gap:8px; margin-top:12px;">
+    <button class="btn-secondary btn-block" onclick="window.openArchiveModal()">📦 Архив</button>
+    <button class="btn-secondary btn-block" onclick="S.ui.showHidden=!S.ui.showHidden; save(); renderAccounts();">
+        ${S.ui.showHidden ? '🙈 Скрыть скрытые' : '👁‍🗨 Скрытые счета'}
+    </button>
+</div>`;
         el.innerHTML = html;
         if (typeof Sortable !== 'undefined') {
             const banksContainer = document.getElementById('banksSortable');
