@@ -857,6 +857,9 @@
     };
 
     window.renderStats = function() {
+        if (!window._statsUI) window._statsUI = { spoilers: {} };
+        if (window._statsUI.snapshotsOpen === undefined) window._statsUI.snapshotsOpen = false;
+
         const el = document.getElementById('page-stats');
         if (!el) return;
 
@@ -1205,13 +1208,12 @@
                 </div>
             </div>
 
-            <div class="fullwidth-widget" style="margin-bottom:16px;">
-                <div class="fw-header" onclick="window.toggleStatsBlock('snapshots')">
-                    <div class="fw-header-left">
-                        <span id="stats-icon-snapshots">${window._statsUI.snapshots ? '▶' : '▼'}</span> Отчёт (снимки)
-                    </div>
+            <div class="card">
+                <div style="font-weight:700;margin-bottom:8px;cursor:pointer;display:flex;justify-content:space-between;align-items:center;" onclick="window.toggleSnapshotsView()">
+                    <span>Отчёт (снимки)</span>
+                    <span id="snapshotsArrow" style="font-size:12px;color:var(--muted);">${window._statsUI.snapshotsOpen ? '▼' : '▶'}</span>
                 </div>
-                <div class="fw-body" id="stats-body-snapshots" style="display: ${window._statsUI.snapshots ? 'none' : 'block'};">
+                <div id="snapshotsContainer" style="display:${window._statsUI.snapshotsOpen ? 'block' : 'none'};">
                     ${snapHTML}
                 </div>
             </div>
@@ -1365,4 +1367,13 @@
             }
         });
     }
+
+    window.toggleSnapshotsView = function() {
+        if(!window._statsUI) window._statsUI = { spoilers: {} };
+        window._statsUI.snapshotsOpen = !window._statsUI.snapshotsOpen;
+        const container = document.getElementById('snapshotsContainer');
+        const arrow = document.getElementById('snapshotsArrow');
+        if(container) container.style.display = window._statsUI.snapshotsOpen ? 'block' : 'none';
+        if(arrow) arrow.textContent = window._statsUI.snapshotsOpen ? '▼' : '▶';
+    };
 })();
