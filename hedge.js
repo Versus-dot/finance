@@ -88,15 +88,21 @@ window.computeTotals = function() {
         let totals = originalComputeTotals();
         if (typeof S !== 'undefined' && S.settings.hedgingEnabled) {
             let totalCoveredDebt = 0;
+            const hedgeSums = {};
             S.accounts.filter(a => a.hedgeFor && !a.archived).forEach(dep => {
                 const card = S.accounts.find(c => c.id === dep.hedgeFor && c.type === 'credit' && !c.archived);
                 if (card) {
-                    const depVal = accValue(dep);
-                    const limit = card.creditLimit || 0;
-                    const covered = Math.min(depVal, limit);
-                    totals.totalCap -= covered;
-                    totalCoveredDebt += covered;
+                    hedgeSums[card.id] = (hedgeSums[card.id] || 0) + accValue(dep);
                 }
+            });
+            Object.keys(hedgeSums).forEach(cardId => {
+                const card = S.accounts.find(c => c.id === cardId);
+                const limit = card.creditLimit || 0;
+                const currentVal = accValue(card);
+                const currentDebt = Math.max(0, limit - currentVal);
+                const covered = Math.min(hedgeSums[cardId], currentDebt);
+                totals.totalCap -= covered;
+                totalCoveredDebt += covered;
             });
             totals.debt = Math.max(0, totals.debt - totalCoveredDebt);
         }

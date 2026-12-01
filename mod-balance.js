@@ -55,7 +55,15 @@
             if (a.ignoreBalance || a.isTransit) contribution = 0;
             if (S.settings.hedgingEnabled && a.hedgeFor) {
                 const card = S.accounts.find(c => c.id === a.hedgeFor && c.type === 'credit' && !c.archived);
-                if (card) contribution -= Math.min(val, card.creditLimit || 0);
+                if (card) {
+                    const currentDebt = Math.max(0, (card.creditLimit || 0) - window.accValue(card));
+                    const allHedges = S.accounts.filter(x => x.hedgeFor === card.id && !x.archived);
+                    const totalHedgeVal = allHedges.reduce((sum, h) => sum + window.accValue(h), 0);
+                    if (totalHedgeVal > 0) {
+                        const coverageRatio = Math.min(1, currentDebt / totalHedgeVal);
+                        contribution -= (val * coverageRatio);
+                    }
+                }
             }
             if (contribution > 0) displayAccs.push({ acc: a, val: contribution });
         });

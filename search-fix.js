@@ -11,9 +11,14 @@ window.renderTransactions = function() {
         // Генерируем список счетов для фильтра
         let accOpts = `<option value="all" ${window.txAccFilter === 'all' || !window.txAccFilter ? 'selected' : ''}>🏦 Все счета</option>`;
         if (typeof S !== 'undefined' && S.accounts) {
-            S.accounts.filter(a => !a.archived).forEach(a => {
+            const activeAccs = S.accounts.filter(a => !a.archived);
+            const archivedAccs = S.accounts.filter(a => a.archived);
+            activeAccs.forEach(a => {
                 accOpts += `<option value="${a.id}" ${window.txAccFilter === a.id ? 'selected' : ''}>${esc(a.name)}</option>`;
             });
+            if (archivedAccs.length > 0) {
+                accOpts += `<option value="archived" ${window.txAccFilter === 'archived' ? 'selected' : ''}>📦 Архивные счета</option>`;
+            }
         }
 
         let html = `
@@ -66,7 +71,12 @@ window.renderTransactions = function() {
     if (txFilter !== 'all') list = list.filter(t => t.type === txFilter);
 
     if (window.txAccFilter && window.txAccFilter !== 'all') {
-        list = list.filter(t => t.accountId === window.txAccFilter || t.toAccountId === window.txAccFilter);
+        if (window.txAccFilter === 'archived') {
+            const archIds = S.accounts.filter(a => a.archived).map(a => a.id);
+            list = list.filter(t => archIds.includes(t.accountId) || archIds.includes(t.toAccountId));
+        } else {
+            list = list.filter(t => t.accountId === window.txAccFilter || t.toAccountId === window.txAccFilter);
+        }
     }
 
     // Умный поиск (ищет по всему)
