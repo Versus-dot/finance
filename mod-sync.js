@@ -225,4 +225,38 @@
         S.settings = { ...cloudData.settings, ...localVisualSettings };
         S.meta = { deletedIds: allDeleted, _updatedAt: Date.now() };
     }
+
+    function sendBeaconUpload() {
+        if (typeof S === 'undefined') return;
+        const token = S.settings.yandexToken;
+        if (!token) return;
+        
+        // Отправляем только если есть локальные изменения, которые еще не улетели
+        const lastSync = parseInt(localStorage.getItem('financeApp_lastSync') || '0');
+        const localChange = parseInt(localStorage.getItem('financeApp_localChange') || '0');
+        if (localChange <= lastSync) return;
+
+        const isLocalEmpty = (!S.accounts || S.accounts.length === 0) && (!S.transactions || S.transactions.length === 0);
+        if (isLocalEmpty) return; 
+
+        const cloudS = JSON.parse(JSON.stringify(S));
+        const localSettings = ['theme', 'badgeStyle', 'pinCode', 'yandexToken', 'tInvestToken', 'appTitle'];
+        localSettings.forEach(k => delete cloudS.settings[k]);
+
+        const payload = JSON.stringify({ action: 'yandex_upload', token: token, fileContent: JSON.stringify(cloudS) });
+        const blob = new Blob([payload], { type: 'text/plain' });
+        
+        // sendBeacon не дает гарантий доставки, но это лучший способ для PWA при закрытии
+        navigator.sendBeacon('https://functions.yandexcloud.net/d4ef6t7rvpthq7cihjtm', blob);
+        
+        // Оптимистично обновляем lastSync, чтобы не спамить отправку при каждом сворачивании
+        localStorage.setItem('financeApp_lastSync', Date.now());
+    }
+
+    window.addEventListener('pagehide', sendBeaconUpload);
+    document.addEventListener('visibilitychange', () => { 
+        if (document.visibilityState === 'hidden') {
+            sendBeaconUpload();
+        }
+    });
 })();
