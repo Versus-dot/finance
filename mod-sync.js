@@ -149,7 +149,10 @@
             }
 
             if (cloudModified > localChange) {
+                // АВТО-СЛИЯНИЕ: скачиваем и сливаем, а затем сразу отправляем обратно, чтобы сохранить локальные правки
                 await downloadFromCloud(token, cloudModified, isManual);
+                await uploadToCloud(token);
+                if (isManual && typeof toast === 'function') toast('✅ Синхронизировано (авто-слияние)');
                 return;
             }
 
@@ -184,11 +187,7 @@
         if (typeof save === 'function') save(false); 
         if (typeof renderAll === 'function') renderAll();
         if (isManual && typeof toast === 'function') toast('✅ Данные обновлены из облака');
-        if (!isManual && typeof toast === 'function') {
-            toast('🔄 Данные синхронизированы из облака');
-            // После скачивания и слияния принудительно отправляем объединенные данные обратно в облако, чтобы сохранить локальные правки
-            setTimeout(() => { if (typeof uploadToCloud === 'function') uploadToCloud(token); }, 500);
-        }
+        if (typeof toast === 'function') toast('🔄 Данные синхронизированы из облака');
     }
 
     async function uploadToCloud(token) {
