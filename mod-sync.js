@@ -117,7 +117,7 @@
         if (!token) { if (isManual && typeof toast === 'function') toast('Укажите токен в Безопасности'); return; }
 
         const PROXY = 'https://functions.yandexcloud.net/d4ef6t7rvpthq7cihjtm';
-        if (isManual && typeof toast === 'function') toast('⏳ Проверка облака...');
+        if (isManual && typeof toast === 'function') toast('⏳ Синхронизация...');
 
         try {
             const metaRes = await fetch(PROXY, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'yandex_meta', token: token }) });
@@ -130,29 +130,29 @@
 
             const metaData = await metaRes.json();
             const cloudModified = new Date(metaData.modified).getTime();
-            const lastSync = parseInt(localStorage.getItem('financeApp_lastSync') || '0');
-            const localChange = parseInt(localStorage.getItem('financeApp_localChange') || '0');
 
             if (isManual) {
-                if (typeof toast === 'function') toast('⬇️ Скачиваем и сливаем данные...');
-                await downloadFromCloud(token, cloudModified, isManual);
+                // Ручная синхронизация: ВСЕГДА скачиваем, сливаем (локальные побеждают) и отправляем обратно
+                if (typeof toast === 'function') toast('⬇️ Слияние данных...');
+                await downloadFromCloud(token, cloudModified, true);
                 await uploadToCloud(token);
                 if (typeof toast === 'function') toast('✅ Синхронизация завершена');
                 return;
             }
 
+            // Автосинхронизация (фон)
+            const lastSync = parseInt(localStorage.getItem('financeApp_lastSync') || '0');
+            const localChange = parseInt(localStorage.getItem('financeApp_localChange') || '0');
             const isLocalEmpty = (!S.accounts || S.accounts.length === 0) && (!S.transactions || S.transactions.length === 0);
 
             if (isLocalEmpty) {
-                await downloadFromCloud(token, cloudModified, isManual);
+                await downloadFromCloud(token, cloudModified, false);
                 return;
             }
 
             if (cloudModified > localChange) {
-                // АВТО-СЛИЯНИЕ: скачиваем и сливаем, а затем сразу отправляем обратно, чтобы сохранить локальные правки
-                await downloadFromCloud(token, cloudModified, isManual);
+                await downloadFromCloud(token, cloudModified, false);
                 await uploadToCloud(token);
-                if (isManual && typeof toast === 'function') toast('✅ Синхронизировано (авто-слияние)');
                 return;
             }
 
@@ -231,14 +231,19 @@
         if (!S.meta) S.meta = { deletedIds: [] };
         if (!cloudData.meta) cloudData.meta = { deletedIds: [] };
 
+        // Объединяем журналы удалений с ОБЕИХ сторон. Это гарантирует, что если устройство А удалило операцию, 
+        // а устройство Б еще не знает об этом, то при слиянии удаление победит.
         const allDeleted = [...new Set([...S.meta.deletedIds, ...cloudData.meta.deletedIds])];
         
         const mergeArray = (localArr, cloudArr) => {
-            if (!localArr) return cloudArr || [];
-            if (!cloudArr) return localArr;
+            if (!localArr) localArr = [];
+            if (!cloudArr) cloudArr = [];
             const map = new Map();
+            
+            // 1. Сначала кладем все локальные элементы (кроме удаленных)
             localArr.forEach(item => { if(!allDeleted.includes(item.id)) map.set(item.id, item); });
             
+            // 2. Проходим по облачным. Если элемент НЕ удален, и его нет локально, или он в облаке новее — обновляем
             cloudArr.forEach(cItem => {
                 if(allDeleted.includes(cItem.id)) return; 
                 const lItem = map.get(cItem.id);
@@ -247,6 +252,7 @@
                 } else {
                     const lTime = lItem._updatedAt || 0;
                     const cTime = cItem._updatedAt || 0;
+                    // Если облачный элемент новее локального, берем облачный
                     if (cTime > lTime) map.set(cItem.id, cItem); 
                 }
             });
@@ -261,22 +267,10 @@
         S.debts = mergeArray(S.debts, cloudData.debts);
         S.counterparties = mergeArray(S.counterparties, cloudData.counterparties);
         
-        // Слияние снимков капитала (по дате)
         if (cloudData.snapshots) {
             const snapMap = new Map();
             (S.snapshots || []).forEach(s => snapMap.set(s.date, s));
             cloudData.snapshots.forEach(s => {
                 const existing = snapMap.get(s.date);
-                // Если снимка нет, или сумма из облака больше (актуальнее), берем облачный
                 if (!existing || s.total > existing.total) {
-                    snapMap.set(s.date, s);
-                }
-            });
-            S.snapshots = Array.from(snapMap.values()).sort((a,b) => a.date.localeCompare(b.date));
-        }
-
-        S.settings = { ...cloudData.settings, ...localVisualSettings };
-        S.meta = { deletedIds: allDeleted, _updatedAt: Date.now() };
-    }
-
-    setTimeout(() => { if (                                                                                                                                                                                                                                                                                                                                                               
+                    snapMap.set(s.da                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 
