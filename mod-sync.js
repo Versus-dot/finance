@@ -1,8 +1,8 @@
 // ==========================================
-// МОДУЛЬ СИНХРОНИЗАЦИИ (mod-sync.js) v3
+// МОДУЛЬ СИНХРОНИЗАЦИИ (mod-sync.js) v4 (Manual + Delete Log)
 // ==========================================
 (function() {
-    console.log("✅ Модуль синхронизации (mod-sync.js) v3 загружен");
+    console.log("✅ Модуль синхронизации (mod-sync.js) v4 загружен");
 
     const originalFetch = window.fetch;
     window.fetch = function(url, options) {
@@ -31,7 +31,7 @@
             } 
         } 
         if (typeof window.syncSmart === 'function') {
-            await window.syncSmart(false);
+            await window.syncSmart(true);
         }
     };
 
@@ -39,7 +39,7 @@
         if (localStorage.getItem('financeApp_isReset') === 'true') { 
             const banner = document.createElement('div'); 
             banner.id = 'restoreBanner'; 
-            banner.innerHTML = `<span>Данные очищены. Восстановить из облака?</span><button onclick="window.restoreFromYandexDisk()">Восстановить</button>`; 
+            banner.innerHTML = `<span>Данные очищены. Восстановить из облака?</span><button onclick="window.syncSmart(true)">Восстановить</button>`; 
             const main = document.querySelector('main'); 
             if (main) main.prepend(banner); 
         } 
@@ -48,6 +48,21 @@
     if (!window._prevState && typeof S !== 'undefined') {
         window._prevState = JSON.parse(JSON.stringify(S));
     }
+
+    window.updateSyncBadge = function() {
+        const syncBtn = document.getElementById('syncBtn');
+        if (!syncBtn) return;
+        const lastSync = parseInt(localStorage.getItem('financeApp_lastSync') || '0');
+        const localChange = parseInt(localStorage.getItem('financeApp_localChange') || '0');
+        
+        if (localChange > lastSync) {
+            syncBtn.style.color = 'var(--yellow)'; 
+            syncBtn.title = "Есть локальные изменения. Нажмите для синхронизации.";
+        } else {
+            syncBtn.style.color = 'var(--text)';
+            syncBtn.title = "Все данные сохранены";
+        }
+    };
 
     const originalSave = window.save;
     window.save = function(isUserAction = true) {
@@ -69,48 +84,25 @@
             });
             window._prevState = JSON.parse(JSON.stringify(S));
             localStorage.setItem('financeApp_localChange', Date.now()); 
-            scheduleSync();
+            if (typeof window.updateSyncBadge === 'function') window.updateSyncBadge();
         }
 
         if (originalSave) originalSave.call(this, isUserAction);
         if (typeof applyBadgeStyle === 'function') applyBadgeStyle();
     };
 
-    let syncTimeout;
-    function scheduleSync() { 
-        clearTimeout(syncTimeout); 
-        syncTimeout = setTimeout(() => { syncSmart(false); }, 2000); 
-    }
+    setTimeout(() => { if (typeof window.updateSyncBadge === 'function') window.updateSyncBadge(); }, 500);
 
-    function sendBeaconUpload() {
-        if (typeof S === 'undefined') return;
-        const token = S.settings.yandexToken;
-        if (!token) return;
-        
-        const isLocalEmpty = (!S.accounts || S.accounts.length === 0) && (!S.transactions || S.transactions.length === 0);
-        if (isLocalEmpty) return; 
-
-        const cloudS = JSON.parse(JSON.stringify(S));
-        const localSettings = ['theme', 'badgeStyle', 'pinCode', 'yandexToken', 'tInvestToken', 'appTitle'];
-        localSettings.forEach(k => delete cloudS.settings[k]);
-
-        const payload = JSON.stringify({ action: 'yandex_upload', token: token, fileContent: JSON.stringify(cloudS) });
-        const blob = new Blob([payload], { type: 'text/plain' });
-        navigator.sendBeacon('https://functions.yandexcloud.net/d4ef6t7rvpthq7cihjtm', blob);
-    }
-    
-    window.addEventListener('pagehide', sendBeaconUpload);
-    document.addEventListener('visibilitychange', () => { 
-        if (document.visibilityState === 'hidden') sendBeaconUpload();
-    });
-
-    window.syncSmart = async function(isManual = false) {
+    window.syncSmart = async function(isManual = true) {
         if (typeof S === 'undefined') return;
         const token = S.settings.yandexToken;
         if (!token) { if (isManual && typeof toast === 'function') toast('Укажите токен в Безопасности'); return; }
 
         const PROXY = 'https://functions.yandexcloud.net/d4ef6t7rvpthq7cihjtm';
-        if (isManual && typeof toast === 'function') toast('⏳ Проверка облака...');
+        if (isManual && typeof toast === 'function') toast('⏳ Синхронизация...');
+
+        const syncBtn = document.getElementById('syncBtn');
+        if (syncBtn) syncBtn.style.pointerEvents = 'none'; 
 
         try {
             const metaRes = await fetch(PROXY, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'yandex_meta', token: token }) });
@@ -122,69 +114,38 @@
             }
 
             const metaData = await metaRes.json();
-            const cloudModified = new Date(metaData.modified).getTime();
-            const lastSync = parseInt(localStorage.getItem('financeApp_lastSync') || '0');
-            const localChange = parseInt(localStorage.getItem('financeApp_localChange') || '0');
+            
+            const downRes = await fetch(PROXY, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'yandex_download', token: token }) });
+            if (!downRes.ok) throw new Error('Ошибка скачивания');
+            const cloudText = await downRes.text();
+            let cloudData;
+            try { cloudData = JSON.parse(cloudText); } catch(e) { throw new Error('Битый файл в облаке'); }
 
-            if (isManual) {
-                if (typeof toast === 'function') toast('⬇️ Скачиваем и сливаем данные...');
-                await downloadFromCloud(token, cloudModified, isManual);
-                await uploadToCloud(token);
-                if (typeof toast === 'function') toast('✅ Синхронизация завершена');
-                return;
+            mergeData(cloudData);
+            
+            if (typeof S !== 'undefined') {
+                window._prevState = JSON.parse(JSON.stringify(S));
             }
 
-            const isLocalEmpty = (!S.accounts || S.accounts.length === 0) && (!S.transactions || S.transactions.length === 0);
+            await uploadToCloud(token);
 
-            if (isLocalEmpty) {
-                await downloadFromCloud(token, cloudModified, isManual);
-                return;
-            }
-
-            if (cloudModified > localChange) {
-                await downloadFromCloud(token, cloudModified, isManual);
-                return;
-            }
-
-            if (localChange > lastSync) {
-                await uploadToCloud(token);
-                return;
-            }
+            if (typeof save === 'function') save(false); 
+            if (typeof renderAll === 'function') renderAll();
+            if (isManual && typeof toast === 'function') toast('✅ Синхронизация завершена');
 
         } catch (e) {
             console.error('Sync error:', e);
             if (isManual && typeof toast === 'function') toast('❌ Ошибка синхронизации: ' + e.message);
+        } finally {
+            if (syncBtn) syncBtn.style.pointerEvents = 'auto'; 
+            if (typeof window.updateSyncBadge === 'function') window.updateSyncBadge();
         }
     };
-
-    async function downloadFromCloud(token, cloudModified, isManual) {
-        const PROXY = 'https://functions.yandexcloud.net/d4ef6t7rvpthq7cihjtm';
-        const downRes = await fetch(PROXY, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'yandex_download', token: token }) });
-        if (!downRes.ok) throw new Error('Ошибка скачивания');
-        const cloudText = await downRes.text();
-        let cloudData;
-        try { cloudData = JSON.parse(cloudText); } catch(e) { throw new Error('Битый файл в облаке'); }
-
-        mergeData(cloudData);
-        
-        if (typeof S !== 'undefined') {
-            window._prevState = JSON.parse(JSON.stringify(S));
-        }
-
-        localStorage.setItem('financeApp_lastSync', cloudModified);
-        localStorage.setItem('financeApp_localChange', cloudModified); 
-        
-        if (typeof save === 'function') save(false); 
-        if (typeof renderAll === 'function') renderAll();
-        if (isManual && typeof toast === 'function') toast('✅ Данные обновлены из облака');
-    }
 
     async function uploadToCloud(token) {
         if (typeof S === 'undefined') return;
         const isLocalEmpty = (!S.accounts || S.accounts.length === 0) && (!S.transactions || S.transactions.length === 0);
-        if (isLocalEmpty) {
-            throw new Error('Попытка загрузить пустую базу заблокирована');
-        }
+        if (isLocalEmpty) throw new Error('Попытка загрузить пустую базу заблокирована');
 
         const PROXY = 'https://functions.yandexcloud.net/d4ef6t7rvpthq7cihjtm';
         
@@ -223,11 +184,10 @@
         const allDeleted = [...new Set([...S.meta.deletedIds, ...cloudData.meta.deletedIds])];
         
         const mergeArray = (localArr, cloudArr) => {
-            if (!localArr) return cloudArr || [];
-            if (!cloudArr) return localArr;
+            if (!localArr) localArr = [];
+            if (!cloudArr) cloudArr = [];
             const map = new Map();
             localArr.forEach(item => { if(!allDeleted.includes(item.id)) map.set(item.id, item); });
-            
             cloudArr.forEach(cItem => {
                 if(allDeleted.includes(cItem.id)) return; 
                 const lItem = map.get(cItem.id);
@@ -250,13 +210,11 @@
         S.debts = mergeArray(S.debts, cloudData.debts);
         S.counterparties = mergeArray(S.counterparties, cloudData.counterparties);
         
-        // Слияние снимков капитала (по дате)
         if (cloudData.snapshots) {
             const snapMap = new Map();
             (S.snapshots || []).forEach(s => snapMap.set(s.date, s));
             cloudData.snapshots.forEach(s => {
                 const existing = snapMap.get(s.date);
-                // Если снимка нет, или сумма из облака больше (актуальнее), берем облачный
                 if (!existing || s.total > existing.total) {
                     snapMap.set(s.date, s);
                 }
@@ -267,14 +225,4 @@
         S.settings = { ...cloudData.settings, ...localVisualSettings };
         S.meta = { deletedIds: allDeleted, _updatedAt: Date.now() };
     }
-
-    setTimeout(() => { if (typeof window.syncSmart === 'function') window.syncSmart(false); }, 1500); 
-    window.syncManual = function() { window.syncSmart(true); };
-
-    setTimeout(() => {
-        const syncBtn = document.getElementById('syncBtn');
-        if (syncBtn) {
-            syncBtn.onclick = function() { window.syncManual(); };
-        }
-    }, 500);
 })();
