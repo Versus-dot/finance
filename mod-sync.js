@@ -76,10 +76,9 @@
         if (typeof applyBadgeStyle === 'function') applyBadgeStyle();
     };
 
-    let syncTimeout;
     function scheduleSync() { 
-        clearTimeout(syncTimeout); 
-        syncTimeout = setTimeout(() => { syncSmart(false); }, 2000); 
+        // Вместо таймера на 2 секунды, мгновенно отправляем через sendBeacon для надежности
+        setTimeout(() => { sendBeaconUpload(); }, 100); 
     }
 
     function sendBeaconUpload() {
@@ -180,12 +179,16 @@
         }
 
         localStorage.setItem('financeApp_lastSync', cloudModified);
-        localStorage.setItem('financeApp_localChange', cloudModified); 
+        // Не сбрасываем localChange, чтобы система знала о наличии локальных правок для отправки
         
         if (typeof save === 'function') save(false); 
         if (typeof renderAll === 'function') renderAll();
         if (isManual && typeof toast === 'function') toast('✅ Данные обновлены из облака');
-        if (!isManual && typeof toast === 'function') toast('🔄 Данные синхронизированы из облака');
+        if (!isManual && typeof toast === 'function') {
+            toast('🔄 Данные синхронизированы из облака');
+            // После скачивания и слияния принудительно отправляем объединенные данные обратно в облако, чтобы сохранить локальные правки
+            setTimeout(() => { if (typeof uploadToCloud === 'function') uploadToCloud(token); }, 500);
+        }
     }
 
     async function uploadToCloud(token) {
