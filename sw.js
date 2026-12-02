@@ -1,4 +1,4 @@
-const CACHE = 'finance-v354';
+const CACHE = 'finance-v356';
 const ASSETS = [
   './',
   './index.html',

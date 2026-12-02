@@ -101,7 +101,15 @@
     
     window.addEventListener('pagehide', sendBeaconUpload);
     document.addEventListener('visibilitychange', () => { 
-        if (document.visibilityState === 'hidden') sendBeaconUpload();
+        if (document.visibilityState === 'hidden') {
+            sendBeaconUpload();
+        } else if (document.visibilityState === 'visible') {
+            // При возврате на вкладку (из фона) запускаем умную синхронизацию
+            // Небольшая задержка 500мс, чтобы UI успел отрисоваться
+            setTimeout(() => {
+                if (typeof window.syncSmart === 'function') window.syncSmart(false);
+            }, 500);
+        }
     });
 
     window.syncSmart = async function(isManual = false) {
@@ -177,6 +185,7 @@
         if (typeof save === 'function') save(false); 
         if (typeof renderAll === 'function') renderAll();
         if (isManual && typeof toast === 'function') toast('✅ Данные обновлены из облака');
+        if (!isManual && typeof toast === 'function') toast('🔄 Данные синхронизированы из облака');
     }
 
     async function uploadToCloud(token) {
@@ -268,13 +277,4 @@
         S.meta = { deletedIds: allDeleted, _updatedAt: Date.now() };
     }
 
-    setTimeout(() => { if (typeof window.syncSmart === 'function') window.syncSmart(false); }, 1500); 
-    window.syncManual = function() { window.syncSmart(true); };
-
-    setTimeout(() => {
-        const syncBtn = document.getElementById('syncBtn');
-        if (syncBtn) {
-            syncBtn.onclick = function() { window.syncManual(); };
-        }
-    }, 500);
-})();
+    setTimeout(() => { if (                                                                                                                                                                                                                                                                                                                                                               
