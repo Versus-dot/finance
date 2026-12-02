@@ -85,6 +85,7 @@
             window._prevState = JSON.parse(JSON.stringify(S));
             localStorage.setItem('financeApp_localChange', Date.now()); 
             if (typeof window.updateSyncBadge === 'function') window.updateSyncBadge();
+            if (typeof window.triggerBackgroundUpload === 'function') window.triggerBackgroundUpload();
         }
 
         if (originalSave) originalSave.call(this, isUserAction);
@@ -259,4 +260,39 @@
             sendBeaconUpload();
         }
     });
+
+    let bgUploadTimeout;
+    window.triggerBackgroundUpload = function() {
+        clearTimeout(bgUploadTimeout);
+        bgUploadTimeout = setTimeout(async () => {
+            if (typeof S === 'undefined') return;
+            const token = S.settings.yandexToken;
+            if (!token) return;
+            
+            const isLocalEmpty = (!S.accounts || S.accounts.length === 0) && (!S.transactions || S.transactions.length === 0);
+            if (isLocalEmpty) return;
+            
+            // Тихо отправляем в облако (без уведомлений и спиннеров)
+            try {
+                const PROXY = 'https://functions.yandexcloud.net/d4ef6t7rvpthq7cihjtm';
+                const cloudS = JSON.parse(JSON.stringify(S));
+                const localSettings = ['theme', 'badgeStyle', 'pinCode', 'yandexToken', 'tInvestToken', 'appTitle'];
+                localSettings.forEach(k => delete cloudS.settings[k]);
+
+                const res = await fetch(PROXY, { 
+                    method: 'POST', headers: { 'Content-Type': 'application/json' }, 
+                    body: JSON.stringify({ action: 'yandex_upload', token: token, fileContent: JSON.stringify(cloudS, null, 2) }) 
+                });
+                
+                if (res.ok) {
+                    localStorage.setItem('financeApp_lastSync', Date.now());
+                    localStorage.setItem('financeApp_localChange', Date.now());
+                    if (typeof window.updateSyncBadge === 'function') window.updateSyncBadge();
+                    console.log('✅ Фоновый авто-аплоад успешен');
+                }
+            } catch (e) {
+                console.warn('Фоновый авто-аплоад не удался (возможно нет сети):', e);
+            }
+        }, 1500); // Ждем 1.5 секунды после последнего изменения
+    };
 })();
