@@ -1162,23 +1162,22 @@
                 <div class="fw-body" id="stats-body-topBlock" style="display: ${window._statsUI.topBlock ? 'none' : 'block'};">
                     <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px;">
                         <div class="analytic-item" onclick="window.openStatsList('income')">
-                            <div class="label">Доходы</div><div class="val pos">${fmt(m.inc)}</div>${getTrendHtml(m.inc, p.inc, true)}
+                            <div class="label">Доходы</div><div class="val pos">${fmt(m.inc)}</div>${window.getTrendHtml(m.inc, p.inc, true)}
                         </div>
                         <div class="analytic-item" onclick="window.openStatsList('expense')">
-                            <div class="label">Расходы</div><div class="val neg">${fmt(m.exp)}</div>${getTrendHtml(m.exp, p.exp, false)}
+                            <div class="label">Расходы</div><div class="val neg">${fmt(m.exp)}</div>${window.getTrendHtml(m.exp, p.exp, false)}
                         </div>
                         <div class="analytic-item" onclick="window.openStatsList('saved')">
-                            <div class="label">В накопления</div><div class="val pos">${fmt(m.sav)}</div>${getTrendHtml(m.sav, p.sav, true)}
+                            <div class="label">В накопления</div><div class="val pos">${fmt(m.sav)}</div>${window.getTrendHtml(m.sav, p.sav, true)}
                         </div>
                         <div class="analytic-item" onclick="window.openStatsList('invest')">
-                            <div class="label">Инвестировано</div><div class="val pos">${fmt(calcTableRow('invest_total', [today().slice(0,7)]))}</div>
-                            <div style="font-size:10px; color:var(--muted);">За текущий месяц</div>
+                            <div class="label">Инвестировано</div><div class="val pos">${fmt(m.invest)}</div>${window.getTrendHtml(m.invest, p.invest, true)}
                         </div>
                         <div class="analytic-item" onclick="window.openStatsFCF()">
-                            <div class="label">Свободный поток</div><div class="val pos">${fmt(m.inc - m.exp)}</div>${getTrendHtml(m.inc - m.exp, p.inc - p.exp, true)}
+                            <div class="label">Свободный поток</div><div class="val pos">${fmt(m.inc - m.exp)}</div>${window.getTrendHtml(m.inc - m.exp, p.inc - p.exp, true)}
                         </div>
                         <div class="analytic-item" onclick="window.openAnalyticsInfo()">
-                            <div class="label">Норма сбережений</div><div class="val">${formatPercent(m.rate)}</div>${getTrendHtml(m.rate, p.rate, true)}
+                            <div class="label">Норма сбережений</div><div class="val">${formatPercent(m.rate)}</div>${window.getTrendHtml(m.rate, p.rate, true)}
                         </div>
                     </div>
                 </div>
