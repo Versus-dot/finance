@@ -208,7 +208,7 @@
     }
 
     function calcStatsData(start, end) {
-        let inc = 0, exp = 0, tax = 0, sav = 0, inv = 0, passive = 0, activeInc = 0;
+        let inc = 0, exp = 0, tax = 0, sav = 0, invest = 0, passive = 0, activeInc = 0;
         S.transactions.filter(t => {
             const d = new Date(t.date).getTime();
             return d >= start.getTime() && d <= end.getTime() && !t.ignoreInStats;
@@ -227,7 +227,6 @@
             if (t.type === 'transfer') {
                 const k = t.savingsKind || classifyTransfer(t.accountId, t.toAccountId);
                 if (k === 'savings') sav += t.amount;
-                if (k === 'investment') inv += t.amount;
                 // Прямая проверка типов счетов — работает независимо от savingsKind
                 const toAcc = getAcc(t.toAccountId);
                 const fromAcc = getAcc(t.accountId);
@@ -235,14 +234,14 @@
                 const isTargetTo = toAcc && investTypes.includes(toAcc.type) && !toAcc.isTransit;
                 const isTargetFrom = fromAcc && investTypes.includes(fromAcc.type) && !fromAcc.isTransit;
                 if (isTargetTo && !isTargetFrom) {
-                    inv += t.amount;
+                    invest += t.amount;
                 } else if (isTargetFrom && !isTargetTo) {
-                    inv -= t.amount;
+                    invest -= t.amount;
                 }
             }
         });
-        const totalSaved = sav + inv;
-        return { inc, exp, tax, sav, inv, passive, activeInc, totalSaved, rate: activeInc > 0 ? Math.min(100, ((sav + inv) / activeInc * 100)) : 0 };
+        const totalSaved = sav + invest;
+        return { inc, exp, tax, sav, invest, passive, activeInc, totalSaved, rate: activeInc > 0 ? Math.min(100, ((sav + invest) / activeInc * 100)) : 0 };
     }
 
     function getTrendHtml(current, previous, isGoodWhenUp) {
