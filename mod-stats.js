@@ -228,6 +228,20 @@
                 const k = t.savingsKind || classifyTransfer(t.accountId, t.toAccountId);
                 if (k === 'savings') sav += t.amount;
                 if (k === 'investment') inv += t.amount;
+                // Фоллбэк: если savingsKind не установлен и classifyTransfer не сработал (из-за отсутствия TARGET_TYPES в mod-stats),
+                // проверяем типы счетов напрямую
+                if (!t.savingsKind) {
+                    const toAcc = getAcc(t.toAccountId);
+                    const fromAcc = getAcc(t.accountId);
+                    const investTypes = ['brokerage', 'iis', 'crypto_wallet', 'crypto_exchange', 'invest_kopilka'];
+                    const isTargetTo = toAcc && investTypes.includes(toAcc.type) && !toAcc.isTransit;
+                    const isTargetFrom = fromAcc && investTypes.includes(fromAcc.type) && !fromAcc.isTransit;
+                    if (isTargetTo && !isTargetFrom) {
+                        inv += t.amount;
+                    } else if (isTargetFrom && !isTargetTo) {
+                        inv -= t.amount;
+                    }
+                }
             }
         });
         const totalSaved = sav + inv;
@@ -235,6 +249,9 @@
     }
 
     function getTrendHtml(current, previous, isGoodWhenUp) {
+        if (typeof current !== 'number' || typeof previous !== 'number' || isNaN(current) || isNaN(previous)) {
+            return '';
+        }
         if (previous === 0 && current === 0) return `<div class="trend neutral">— 0%</div>`;
         if (previous === 0 && current > 0) return `<div class="trend ${isGoodWhenUp ? 'up-good' : 'up-bad'}">↑ Новое</div>`;
         const delta = ((current - previous) / previous) * 100;
@@ -1171,7 +1188,7 @@
                             <div class="label">В накопления</div><div class="val pos">${fmt(m.sav)}</div>${window.getTrendHtml(m.sav, p.sav, true)}
                         </div>
                         <div class="analytic-item" onclick="window.openStatsList('invest')">
-                            <div class="label">Инвестировано</div><div class="val pos">${fmt(m.invest)}</div>${window.getTrendHtml(m.invest, p.invest, true)}
+                            <div class="label">Инвестировано</div><div class="val pos">${fmt(m.invest || 0)}</div>${window.getTrendHtml(m.invest || 0, p.invest || 0, true)}
                         </div>
                         <div class="analytic-item" onclick="window.openStatsFCF()">
                             <div class="label">Свободный поток</div><div class="val pos">${fmt(m.inc - m.exp)}</div>${window.getTrendHtml(m.inc - m.exp, p.inc - p.exp, true)}

@@ -226,6 +226,9 @@
     }
 
     window.getTrendHtml = function(current, previous, isGoodWhenUp) {
+        if (typeof current !== 'number' || typeof previous !== 'number' || isNaN(current) || isNaN(previous)) {
+            return '';
+        }
         if (previous === 0 && current === 0) return `<div class="trend neutral">— 0%</div>`;
         if (previous === 0 && current > 0) return `<div class="trend ${isGoodWhenUp ? 'up-good' : 'up-bad'}">↑ Новое</div>`;
         const delta = ((current - previous) / previous) * 100;
