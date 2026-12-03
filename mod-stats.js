@@ -702,8 +702,9 @@
             });
             total = inc - exp;
         } else if (row === 'rate') {
-            // Норма сбережений — только для текущего месяца
-            if (monthsArray[0] !== today().slice(0, 7)) return null;
+            // Норма сбережений — показываем только для месяцев >= START_REPORT_MONTH
+            const startMonth = window._statsUI.startReportMonth || '2026-11';
+            if (monthsArray[0] < startMonth) return null;
             const activeInc = calcTableRow('active', monthsArray);
             const totalSaved = calcTableRow('total_saved', monthsArray);
             total = activeInc > 0 ? Math.min(100, (totalSaved / activeInc * 100)) : 0;
@@ -857,6 +858,8 @@
     };
 
     window.renderStats = function() {
+        // Отсечка: не показываем норму сбережений до этого месяца
+        window._statsUI.startReportMonth = window._statsUI.startReportMonth || '2026-11';
         if (!window._statsUI) window._statsUI = { spoilers: {} };
         if (window._statsUI.snapshotsOpen === undefined) window._statsUI.snapshotsOpen = false;
 
@@ -1109,10 +1112,14 @@
                 }, 0);
             } else if (row.key === 'rate') {
                 let totalActInc = 0, totalSaved = 0;
+                const startMonth = window._statsUI.startReportMonth || '2026-11';
                 periods.forEach(p => {
                     const monthsArr = p.months ? p.months : [p.dateStr];
-                    totalActInc += calcTableRow('active', monthsArr);
-                    totalSaved += calcTableRow('total_saved', monthsArr);
+                    // Суммируем только месяцы >= START_REPORT_MONTH
+                    if (p.dateStr >= startMonth) {
+                        totalActInc += calcTableRow('active', monthsArr);
+                        totalSaved += calcTableRow('total_saved', monthsArr);
+                    }
                 });
                 totalVal = totalActInc > 0 ? (totalSaved / totalActInc * 100) : 0;
             } else {
