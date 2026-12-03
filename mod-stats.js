@@ -231,12 +231,18 @@
                 const toAcc = getAcc(t.toAccountId);
                 const fromAcc = getAcc(t.accountId);
                 const investTypes = ['brokerage', 'iis', 'crypto_wallet', 'crypto_exchange', 'invest_kopilka'];
-                const isTargetTo = toAcc && investTypes.includes(toAcc.type) && !toAcc.isTransit;
-                const isTargetFrom = fromAcc && investTypes.includes(fromAcc.type) && !fromAcc.isTransit;
+                const isTargetTo = toAcc && investTypes.includes(toAcc.type) && !toAcc.isTransit && !toAcc.inCushion;
+                const isTargetFrom = fromAcc && investTypes.includes(fromAcc.type) && !fromAcc.isTransit && !fromAcc.inCushion;
                 if (isTargetTo && !isTargetFrom) {
                     invest += t.amount;
                 } else if (isTargetFrom && !isTargetTo) {
                     invest -= t.amount;
+                }
+                // Если один из счетов — подушка, считаем как накопление
+                if (toAcc && toAcc.inCushion && !isTargetFrom) {
+                    sav += t.amount;
+                } else if (fromAcc && fromAcc.inCushion && !isTargetTo) {
+                    sav -= t.amount;
                 }
             }
         });
@@ -692,10 +698,10 @@
         } else if (row === 'invest_total' || row.startsWith('inv_bank_') || row.startsWith('inv_acc_')) {
             let targetAccIds = [];
             if (row === 'invest_total') {
-                targetAccIds = S.accounts.filter(a => ['brokerage', 'iis', 'invest_kopilka'].includes(a.type) && !a.archived).map(a => a.id);
+                targetAccIds = S.accounts.filter(a => ['brokerage', 'iis', 'invest_kopilka'].includes(a.type) && !a.archived && !a.inCushion).map(a => a.id);
             } else if (row.startsWith('inv_bank_')) {
                 const bankId = row.replace('inv_bank_', '');
-                targetAccIds = S.accounts.filter(a => a.bankId === bankId && ['brokerage', 'iis', 'invest_kopilka'].includes(a.type) && !a.archived).map(a => a.id);
+                targetAccIds = S.accounts.filter(a => a.bankId === bankId && ['brokerage', 'iis', 'invest_kopilka'].includes(a.type) && !a.archived && !a.inCushion).map(a => a.id);
             } else if (row.startsWith('inv_acc_')) {
                 targetAccIds = [row.replace('inv_acc_', '')];
             }
@@ -749,7 +755,7 @@
         });
         else if (type === 'saved') list = list.filter(t => t.type === 'transfer' && (t.savingsKind || classifyTransfer(t.accountId, t.toAccountId)) === 'savings');
         else if (type === 'invest') {
-            const targetAccIds = S.accounts.filter(a => ['brokerage', 'iis', 'invest_kopilka'].includes(a.type) && !a.archived).map(a => a.id);
+            const targetAccIds = S.accounts.filter(a => ['brokerage', 'iis', 'invest_kopilka'].includes(a.type) && !a.archived && !a.inCushion).map(a => a.id);
             list = list.filter(t => t.type === 'transfer' && (targetAccIds.includes(t.toAccountId) || targetAccIds.includes(t.accountId)));
         }
 

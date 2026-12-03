@@ -291,7 +291,16 @@
             return d >= dates.start.getTime() && d <= dates.end.getTime() && t.type === 'transfer' && !t.ignoreInStats;
         });
         const savings = transfers.filter(t => (t.savingsKind || classifyTransfer(t.accountId, t.toAccountId)) === 'savings');
-        const invest = transfers.filter(t => (t.savingsKind || classifyTransfer(t.accountId, t.toAccountId)) === 'investment');
+        const invest = transfers.filter(t => {
+            const k = t.savingsKind || classifyTransfer(t.accountId, t.toAccountId);
+            if (k !== 'investment') return false;
+            // Исключаем подушку из инвестиций
+            const toAcc = getAcc(t.toAccountId);
+            const fromAcc = getAcc(t.accountId);
+            if (toAcc && toAcc.inCushion) return false;
+            if (fromAcc && fromAcc.inCushion) return false;
+            return true;
+        });
         renderSavedModal(savings, invest);
     };
 
