@@ -228,19 +228,16 @@
                 const k = t.savingsKind || classifyTransfer(t.accountId, t.toAccountId);
                 if (k === 'savings') sav += t.amount;
                 if (k === 'investment') inv += t.amount;
-                // Фоллбэк: если savingsKind не установлен и classifyTransfer не сработал (из-за отсутствия TARGET_TYPES в mod-stats),
-                // проверяем типы счетов напрямую
-                if (!t.savingsKind) {
-                    const toAcc = getAcc(t.toAccountId);
-                    const fromAcc = getAcc(t.accountId);
-                    const investTypes = ['brokerage', 'iis', 'crypto_wallet', 'crypto_exchange', 'invest_kopilka'];
-                    const isTargetTo = toAcc && investTypes.includes(toAcc.type) && !toAcc.isTransit;
-                    const isTargetFrom = fromAcc && investTypes.includes(fromAcc.type) && !fromAcc.isTransit;
-                    if (isTargetTo && !isTargetFrom) {
-                        inv += t.amount;
-                    } else if (isTargetFrom && !isTargetTo) {
-                        inv -= t.amount;
-                    }
+                // Прямая проверка типов счетов — работает независимо от savingsKind
+                const toAcc = getAcc(t.toAccountId);
+                const fromAcc = getAcc(t.accountId);
+                const investTypes = ['brokerage', 'iis', 'crypto_wallet', 'crypto_exchange', 'invest_kopilka'];
+                const isTargetTo = toAcc && investTypes.includes(toAcc.type) && !toAcc.isTransit;
+                const isTargetFrom = fromAcc && investTypes.includes(fromAcc.type) && !fromAcc.isTransit;
+                if (isTargetTo && !isTargetFrom) {
+                    inv += t.amount;
+                } else if (isTargetFrom && !isTargetTo) {
+                    inv -= t.amount;
                 }
             }
         });
