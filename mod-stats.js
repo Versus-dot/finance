@@ -1418,3 +1418,5 @@
         const arrow = document.getElementById('snapshotsArrow');
         if(container) container.style.display = window._statsUI.snapshotsOpen ? 'block' : 'none';
         if(arrow) arrow.textContent = window._statsUI.snapshotsOpen ? '▼' : '▶';
+};
+})();
