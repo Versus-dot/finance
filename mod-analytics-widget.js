@@ -294,11 +294,13 @@
         const invest = transfers.filter(t => {
             const k = t.savingsKind || classifyTransfer(t.accountId, t.toAccountId);
             if (k !== 'investment') return false;
-            // Исключаем подушку из инвестиций
+            // Исключаем подушку и скрытые счета из инвестиций
             const toAcc = getAcc(t.toAccountId);
             const fromAcc = getAcc(t.accountId);
             if (toAcc && toAcc.inCushion) return false;
             if (fromAcc && fromAcc.inCushion) return false;
+            if (toAcc && toAcc.hidden && !S.ui.showHidden) return false;
+            if (fromAcc && fromAcc.hidden && !S.ui.showHidden) return false;
             return true;
         });
         renderSavedModal(savings, invest);
