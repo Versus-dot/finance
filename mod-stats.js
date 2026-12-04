@@ -988,10 +988,25 @@
         dynamicSavingsRows.sort((a, b) => a.label.localeCompare(b.label, 'ru'));
         dynamicDebtRows.sort((a, b) => a.label.localeCompare(b.label, 'ru'));
 
+        // Счета с inCushion: true также добавляем в накопления (даже если тип brokerage/iis)
+        S.accounts.forEach(acc => {
+            if (acc.archived || acc.isTransit) return;
+            if (acc.inCushion && !dynamicSavingsRows.some(r => r.key === 'savings_acc_' + acc.id)) {
+                const bank = getBank(acc.bankId);
+                dynamicSavingsRows.push({
+                    key: 'savings_acc_' + acc.id,
+                    label: '↳ ' + (bank ? bank.name + ' - ' : '') + acc.name,
+                    indent: 1,
+                    color: COLORS.savings
+                });
+            }
+        });
+        dynamicSavingsRows.sort((a, b) => a.label.localeCompare(b.label, 'ru'));
+
         // ДИНАМИЧЕСКИЕ СТРОКИ ДЛЯ ИНВЕСТИЦИЙ
         const dynamicInvestmentRows = [];
         
-        const investAccounts = S.accounts.filter(a => ['brokerage', 'iis', 'invest_kopilka'].includes(a.type) && !a.archived && !a.isTransit);
+        const investAccounts = S.accounts.filter(a => ['brokerage', 'iis', 'invest_kopilka'].includes(a.type) && !a.archived && !a.isTransit && !a.inCushion);
         const bankGroups = {};
         investAccounts.forEach(a => {
             if (!bankGroups[a.bankId]) bankGroups[a.bankId] = [];
