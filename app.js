@@ -871,7 +871,8 @@ window.renderGoalTags = function() {
 
 window.removeGoalTag = function(id) {
     window._tempSelectedIds = window._tempSelectedIds.filter(x => x !== id);
-    window.renderGoalTags();
+    if (typeof window.renderGoalTags === 'function') window.renderGoalTags();
+    if (typeof window.autoCalculateGoalTarget === 'function') window.autoCalculateGoalTarget();
 };
 
 function deleteGoal(id) {
