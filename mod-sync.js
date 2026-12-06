@@ -210,6 +210,7 @@
         S.budgets = mergeArray(S.budgets, cloudData.budgets);
         S.debts = mergeArray(S.debts, cloudData.debts);
         S.counterparties = mergeArray(S.counterparties, cloudData.counterparties);
+        S.goals = mergeArray(S.goals, cloudData.goals);
         
         if (cloudData.snapshots) {
             const snapMap = new Map();
