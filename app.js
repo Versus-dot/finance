@@ -66,6 +66,22 @@ function load(){
 function save(isUserAction=true){try{if(isUserAction)_lastUserSaveTime=Date.now();localStorage.setItem(KEY,JSON.stringify(S));}catch(e){toast('Ошибка памяти');}}
 function getBank(id){return S.banks.find(b=>b.id===id);}
 function getAcc(id){return S.accounts.find(a=>a.id===id);}
+function getAccountDebtInfo(acc) {
+    if (!acc) return null;
+    const limit = acc.creditLimit || 0;
+    const val = accValue(acc);
+    const debt = Math.max(0, limit - val);
+    
+    const hedges = S.accounts.filter(x => x.hedgeFor === acc.id && !x.archived);
+    const hedgeAmount = hedges.reduce((sum, h) => sum + accValue(h), 0);
+    
+    let hedgePercent = 0;
+    if (debt > 0 && hedgeAmount > 0) {
+        hedgePercent = Math.min(100, Math.round((hedgeAmount / debt) * 100));
+    }
+    
+    return { limit, val, debt, hedgePercent };
+}
 function getCat(id){return S.categories.find(c=>c.id===id);}
 function getUSDTRate(){return S.settings.usdtRate.mode==='auto'?(S.settings.usdtRate.lastFetched||S.settings.usdtRate.value):S.settings.usdtRate.value;}
 function accValue(a){if(!a)return 0;if(a.currency==='USDT')return a.balance*getUSDTRate();return a.balance||0;}
@@ -272,27 +288,48 @@ function openAccountPicker(targetInputId, targetBadgeId, onlyCredits = false, al
         
         const renderAccOption = (a, bankObj) => {
             const isSel = a.id === curId ? 'background:var(--accent);color:#fff;' : '';
-            const bBadge = getBankIndicatorHtml(bankObj);
+            const bankName = bankObj ? bankObj.name : 'Банк';
             
-            let balanceHtml = '';
-            if (a.type === 'credit') {
-                const debt = Math.max(0, (a.creditLimit || 0) - accValue(a));
-                balanceHtml = `<div style="font-weight:700; color:var(--red);">Долг: ${fmt(debt)}</div><div style="font-size:10px; color:var(--muted);">из ${fmt(a.creditLimit || 0)}</div>`;
-            } else {
-                balanceHtml = `<div style="font-weight:700;">${fmt(accValue(a))}</div>`;
-            }
-            
-            const hedgeIcon = a.hedgeFor ? '<div style="font-size:10px; color:var(--muted);">🛡️ Хедж</div>' : '';
+            let rightSideHtml = '';
+            let leftSideHtml = '';
 
-            return `<div class="acc-option" style="${isSel}" onclick="selectAcc('${targetInputId}','${targetBadgeId}','${a.id}')">
-                        <div class="info">
-                            <span>${esc(a.name)} ${a.archived?'📦':''}</span>
-                            <div style="font-size:11px; color:var(--muted); margin-top:2px;">${esc(bankObj ? bankObj.name : 'Банк')}</div>
+            if (a.type === 'credit') {
+                const info = getAccountDebtInfo(a);
+                const hedgeHtml = info.hedgePercent > 0 ? ` · <span style="color:var(--muted);">🛡️ Хеджирована на ${info.hedgePercent}%</span>` : '';
+
+                leftSideHtml = `
+                    <div style="display:flex; align-items:center; gap:10px;">
+                        <span style="font-size:20px;">💳</span>
+                        <div>
+                            <div style="font-weight:600; font-size:14px;">${esc(a.name)} ${a.archived?'📦':''}</div>
+                            <div style="font-size:11px; color:var(--muted);">${esc(bankName)} · Лимит: ${fmt(info.limit)}${hedgeHtml}</div>
                         </div>
-                        <div style="text-align:right;">
-                            ${balanceHtml}
-                            ${hedgeIcon}
+                    </div>`;
+                
+                rightSideHtml = `
+                    <div style="text-align:right;">
+                        <div style="font-weight:700; color:var(--red);">${fmt(info.debt)}</div>
+                    </div>`;
+            } else {
+                const icon = a.type === 'cash' ? '💵' : a.type === 'brokerage' || a.type === 'iis' ? '📈' : a.type === 'deposit' || a.type === 'savings' ? '🏦' : '💼';
+                leftSideHtml = `
+                    <div style="display:flex; align-items:center; gap:10px;">
+                        <span style="font-size:20px;">${icon}</span>
+                        <div>
+                            <div style="font-weight:600; font-size:14px;">${esc(a.name)} ${a.archived?'📦':''}</div>
+                            <div style="font-size:11px; color:var(--muted);">${esc(bankName)}</div>
                         </div>
+                    </div>`;
+                
+                rightSideHtml = `
+                    <div style="text-align:right;">
+                        <div style="font-weight:700;">${fmt(accValue(a))}</div>
+                    </div>`;
+            }
+
+            return `<div class="acc-option" style="padding:12px 16px; border-bottom:1px solid var(--border); display:flex; justify-content:space-between; align-items:center; cursor:pointer; ${isSel}" onclick="selectAcc('${targetInputId}','${targetBadgeId}','${a.id}')">
+                        ${leftSideHtml}
+                        ${rightSideHtml}
                     </div>`;
         };
 
