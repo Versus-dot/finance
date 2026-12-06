@@ -89,7 +89,7 @@
             listHtml += `
                 <div style="display:flex; justify-content:space-between; align-items:center; padding:12px 0; border-bottom:1px solid var(--border);">
                     <div style="display:flex; align-items:center; gap:10px;">
-                        <div style="color:${iconColor}; width:24px; height:24px; flex-shrink:0;">${iconSvg}</div>
+                        <div class="custom-svg-icon" style="color:${iconColor}; width:24px; height:24px;">${iconSvg}</div>
                         <div>
                             <div style="font-weight:600; font-size:14px;">${esc(acc.name)}</div>
                             <div style="font-size:11px; color:var(--muted);">${esc(bankName)} · ${pct}%</div>
@@ -156,7 +156,7 @@
             listHtml += `
                 <div style="display:flex; justify-content:space-between; align-items:center; padding:12px 0; border-bottom:1px solid var(--border);">
                     <div style="display:flex; align-items:center; gap:10px;">
-                        <div style="color:${iconColor}; width:24px; height:24px; flex-shrink:0;">${iconSvg}</div>
+                        <div class="custom-svg-icon" style="color:${iconColor}; width:24px; height:24px;">${iconSvg}</div>
                         <div>
                             <div style="font-weight:600; font-size:14px;">${esc(acc.name)}</div>
                             <div style="font-size:11px; color:var(--muted);">${esc(bankName)} · Лимит: ${fmt(limit)}${hedgeHtml}</div>

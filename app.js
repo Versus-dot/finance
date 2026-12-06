@@ -308,7 +308,7 @@ function openAccountPicker(targetInputId, targetBadgeId, onlyCredits = false, al
                 
                 leftSideHtml = `
                     <div style="display:flex; align-items:center; gap:10px;">
-                        <div style="color:${iconColor}; width:22px; height:22px; flex-shrink:0;">${iconSvg}</div>
+                        <div class="custom-svg-icon" style="color:${iconColor};">${iconSvg}</div>
                         <div>
                             <div style="font-weight:600; font-size:14px;">${esc(a.name)} ${a.archived?'📦':''}</div>
                             <div style="font-size:11px; color:var(--muted);">${esc(bankName)} · Лимит: ${fmt(info.limit)}${hedgeHtml}</div>
@@ -322,7 +322,7 @@ function openAccountPicker(targetInputId, targetBadgeId, onlyCredits = false, al
             } else {
                 leftSideHtml = `
                     <div style="display:flex; align-items:center; gap:10px;">
-                        <div style="color:${iconColor}; width:22px; height:22px; flex-shrink:0;">${iconSvg}</div>
+                        <div class="custom-svg-icon" style="color:${iconColor};">${iconSvg}</div>
                         <div>
                             <div style="font-weight:600; font-size:14px;">${esc(a.name)} ${a.archived?'📦':''}</div>
                             <div style="font-size:11px; color:var(--muted);">${esc(bankName)}</div>
