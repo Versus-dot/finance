@@ -567,18 +567,131 @@ function silentAutoSave(){
     if(!hasLocalUnsavedChanges())return;
     backupToYandexDisk(true);
 }
-document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')silentAutoSave();});
+function openGoalModal() {
+    const activeAccs = S.accounts.filter(a => !a.archived);
+    
+    openModal(`
+        <div class="modal-header"><h2>Новая цель</h2><button class="btn-icon" onclick="closeModal()">✕</button></div>
+        <form id="goalForm">
+            <div class="form-group">
+                <label>Название цели</label>
+                <input id="goalTitle" type="text" placeholder="Например, Видеокарта" required>
+            </div>
+            <div class="form-group">
+                <label>Тип цели</label>
+                <select id="goalType">
+                    <option value="savings">Накопление (привязка к счету)</option>
+                    <option value="debt">Погашение кредита</option>
+                    <option value="cushion">Подушка безопасности</option>
+                </select>
+            </div>
+            <div class="form-group" id="goalAccGroup">
+                <label>Привязать к счету</label>
+                <select id="goalAccount">
+                    <option value="">-- Выберите счет --</option>
+                    ${activeAccs.map(a => `<option value="${a.id}">${esc(a.name)} (${fmt(accValue(a))})</option>`).join('')}
+                </select>
+            </div>
+            <div class="form-group">
+                <label>Целевая сумма (₽)</label>
+                <input id="goalTarget" type="number" min="1" placeholder="200000" required>
+            </div>
+            <div class="form-group">
+                <label>Срок (дата достижения)</label>
+                <input id="goalDeadline" type="date" required>
+            </div>
+            <button type="submit" class="btn-primary btn-block">Создать цель</button>
+        </form>
+    `);
+
+    document.getElementById('goalForm').onsubmit = function(e) {
+        e.preventDefault();
+        const title = document.getElementById('goalTitle').value.trim();
+        const type = document.getElementById('goalType').value;
+        const target = parseFloat(document.getElementById('goalTarget').value);
+        const deadline = document.getElementById('goalDeadline').value;
+        const linkedAccountId = document.getElementById('goalAccount').value || null;
+
+        if (!title || isNaN(target) || target <= 0) {
+            toast('Заполните все поля корректно');
+            return;
+        }
+
+        if (!S.goals) S.goals = [];
+
+        S.goals.push({
+            id: uid(),
+            title: title,
+            type: type,
+            targetAmount: target,
+            deadline: deadline,
+            linkedAccountId: linkedAccountId
+        });
+
+        save();
+        renderGoals();
+        closeModal();
+        toast('Цель создана!');
+    };
+}
+
 function renderGoals(){
     const el = document.getElementById('page-goals');
     if(!el) return;
-    el.innerHTML = `
-        <div class="card" style="text-align:center; padding: 40px 20px;">
-            <div style="font-size:48px; margin-bottom:16px;">🎯</div>
-            <h2 style="margin-bottom:8px;">У вас пока нет целей</h2>
-            <p style="color:var(--muted); font-size:14px; margin-bottom:20px;">Создавайте цели, чтобы копить на мечты или гасить кредиты.</p>
-            <button class="btn-primary btn-block" onclick="alert('Модалка создания цели будет здесь!')">+ Создать цель</button>
-        </div>
-    `;
+    
+    if (!S.goals || S.goals.length === 0) {
+        el.innerHTML = `
+            <div class="card" style="text-align:center; padding: 40px 20px;">
+                <div style="font-size:48px; margin-bottom:16px;">🎯</div>
+                <h2 style="margin-bottom:8px;">У вас пока нет целей</h2>
+                <p style="color:var(--muted); font-size:14px; margin-bottom:20px;">Создавайте цели, чтобы копить на мечты или гасить кредиты.</p>
+                <button class="btn-primary btn-block" onclick="openGoalModal()">+ Создать цель</button>
+            </div>
+        `;
+        return;
+    }
+
+    let html = `<button class="btn-primary btn-block" style="margin-bottom:12px" onclick="openGoalModal()">+ Создать цель</button>`;
+    html += `<div style="display:flex; flex-direction:column; gap:12px;">`;
+
+    S.goals.forEach(goal => {
+        let currentAmount = 0;
+        
+        // Логика расчета текущей суммы
+        if (goal.linkedAccountId) {
+            const acc = S.accounts.find(a => a.id === goal.linkedAccountId);
+            if (acc) {
+                if (goal.type === 'debt' && acc.type === 'credit') {
+                    currentAmount = Math.max(0, (acc.creditLimit || 0) - accValue(acc));
+                } else {
+                    currentAmount = accValue(acc);
+                }
+            }
+        }
+
+        const percent = goal.targetAmount > 0 ? Math.min(100, Math.round((currentAmount / goal.targetAmount) * 100)) : 0;
+        let color = percent >= 100 ? 'var(--green)' : 'var(--accent)';
+        
+        html += `
+            <div class="card" style="padding:16px; position:relative;">
+                <div style="display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:8px;">
+                    <div style="font-weight:700; font-size:16px;">${esc(goal.title)}</div>
+                    <div style="font-size:12px; color:var(--muted);">${goal.deadline ? 'до ' + new Date(goal.deadline).toLocaleDateString('ru-RU') : ''}</div>
+                </div>
+                <div style="display:flex; justify-content:space-between; font-size:13px; margin-bottom:6px;">
+                    <span>Собрано <strong>${fmt(currentAmount)}</strong></span>
+                    <span>Цель <strong>${fmt(goal.targetAmount)}</strong></span>
+                </div>
+                <div class="progress" style="height:10px; border-radius:5px; background:var(--card2); overflow:hidden;">
+                    <div style="width:${percent}%; height:100%; background:${color}; transition:width 0.3s;"></div>
+                </div>
+                <div style="text-align:right; font-size:11px; font-weight:bold; margin-top:6px; color:${color};">${percent}%</div>
+            </div>
+        `;
+    });
+
+    html += `</div>`;
+    el.innerHTML = html;
 }
 
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')silentAutoSave();});
