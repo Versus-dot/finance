@@ -651,6 +651,7 @@ function openGoalModal(id = null) {
 
 function deleteGoal(id) {
     if (!confirm('Вы уверены, что хотите удалить эту цель?')) return;
+    if (typeof S !== 'undefined' && S.meta) S.meta.deletedIds.push(id);
     S.goals = S.goals.filter(g => g.id !== id);
     save();
     renderGoals();
