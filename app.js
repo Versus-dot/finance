@@ -295,11 +295,17 @@ function openAccountPicker(targetInputId, targetBadgeId, onlyCredits = false, al
 
             if (a.type === 'credit') {
                 const info = getAccountDebtInfo(a);
-                const hedgeHtml = info.hedgePercent > 0 ? ` · <span style="color:var(--muted);">🛡️ Хеджирована на ${info.hedgePercent}%</span>` : '';
+                const hedgeHtml = info.hedgePercent > 0 ? ` · <span style="color:var(--muted);">🛡️ Хедж ${info.hedgePercent}%</span>` : '';
+                
+                // Бордовый цвет для кредиток (#a53b3b)
+                const iconColor = '#a53b3b';
+                const iconSvg = getSVG('credit');
 
                 leftSideHtml = `
                     <div style="display:flex; align-items:center; gap:10px;">
-                        <span style="font-size:20px;">💳</span>
+                        <div style="width:32px; height:32px; border-radius:10px; display:flex; align-items:center; justify-content:center; background:${iconColor}20; color:${iconColor}; flex-shrink:0;">
+                            <div style="width:16px; height:16px; display:flex;">${iconSvg}</div>
+                        </div>
                         <div>
                             <div style="font-weight:600; font-size:14px;">${esc(a.name)} ${a.archived?'📦':''}</div>
                             <div style="font-size:11px; color:var(--muted);">${esc(bankName)} · Лимит: ${fmt(info.limit)}${hedgeHtml}</div>
@@ -308,13 +314,22 @@ function openAccountPicker(targetInputId, targetBadgeId, onlyCredits = false, al
                 
                 rightSideHtml = `
                     <div style="text-align:right;">
-                        <div style="font-weight:700; color:var(--red);">${fmt(info.debt)}</div>
+                        <div style="font-weight:700; color:#a53b3b;">${fmt(info.debt)}</div>
                     </div>`;
             } else {
-                const icon = a.type === 'cash' ? '💵' : a.type === 'brokerage' || a.type === 'iis' ? '📈' : a.type === 'deposit' || a.type === 'savings' ? '🏦' : '💼';
+                // Синий для дебетовых, зеленый для наличных
+                let iconColor = '#4d7fff'; 
+                if (a.type === 'cash') iconColor = '#10B981';
+                else if (a.type === 'deposit' || a.type === 'savings') iconColor = '#00d2d3';
+                else if (a.type === 'brokerage' || a.type === 'iis' || a.type === 'invest_kopilka') iconColor = '#a78bfa';
+                
+                const iconSvg = getSVG(a.type);
+
                 leftSideHtml = `
                     <div style="display:flex; align-items:center; gap:10px;">
-                        <span style="font-size:20px;">${icon}</span>
+                        <div style="width:32px; height:32px; border-radius:10px; display:flex; align-items:center; justify-content:center; background:${iconColor}20; color:${iconColor}; flex-shrink:0;">
+                            <div style="width:16px; height:16px; display:flex;">${iconSvg}</div>
+                        </div>
                         <div>
                             <div style="font-weight:600; font-size:14px;">${esc(a.name)} ${a.archived?'📦':''}</div>
                             <div style="font-size:11px; color:var(--muted);">${esc(bankName)}</div>
