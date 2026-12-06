@@ -478,6 +478,43 @@ let c1,c3;
 function renderCharts(){const months=[];const cur=new Date();for(let i=11;i>=0;i--){const d=new Date(cur.getFullYear(),cur.getMonth()-i,1);months.push(d.toISOString().slice(0,7));}const inc=months.map(m=>S.transactions.filter(t=>t.type==='income'&&t.date.startsWith(m)).reduce((s,t)=>s+t.amount,0));const exp=months.map(m=>S.transactions.filter(t=>t.type==='expense'&&t.date.startsWith(m)).reduce((s,t)=>s+t.amount,0));const labels=months.map(m=>{const [y,mo]=m.split('-');return new Date(y,mo-1).toLocaleDateString('ru-RU',{month:'short'});});if(c1)c1.destroy();if($('chartBar'))c1=new Chart($('chartBar'),{type:'bar',data:{labels,datasets:[{label:'Доходы',data:inc,backgroundColor:'#2ecc71',borderRadius:4},{label:'Расходы',data:exp,backgroundColor:'#ff5c5c',borderRadius:4}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{position:'bottom',labels:{boxWidth:12,font:{size:10}}}},scales:{y:{beginAtZero:true,ticks:{font:{size:10}}},x:{ticks:{font:{size:9}}}}}});if(c3)c3.destroy();if($('chartCapital')){const snapLabels=S.snapshots.map(s=>s.date);const snapData=S.snapshots.map(s=>s.total);c3=new Chart($('chartCapital'),{type:'line',data:{labels:snapLabels,datasets:[{label:'Капитал',data:snapData,borderColor:'#4d7fff',backgroundColor:'rgba(77,127,255,0.15)',fill:true,tension:0.3}]},options:{responsive:true,maintainAspectRatio:false,plugins:{legend:{display:false}},scales:{y:{beginAtZero:true,ticks:{font:{size:10}}},x:{ticks:{font:{size:9}}}}}});}}
 function openBudgetModal(catId){if(catId){const b=S.budgets.find(x=>x.categoryId===catId);openModal(`<div class="modal-header"><h2>Изменить бюджет</h2><button class="btn-icon" onclick="closeModal()">✕</button></div><form id="budgetForm"><div class="form-group"><label>Лимит в месяц (₽)</label><input id="budLimit" type="number" value="${b.limit}" required></div><button type="submit" class="btn-primary btn-block">Сохранить</button><button type="button" class="btn-danger btn-block" style="margin-top:8px" onclick="S.budgets=S.budgets.filter(x=>x.categoryId!=='${catId}');save();renderAll();closeModal()">Удалить</button></form>`);$('budgetForm').onsubmit=e=>{e.preventDefault();b.limit=parseFloat($('budLimit').value);save();renderAll();closeModal();};}else{openModal(`<div class="modal-header"><h2>Новый бюджет</h2><button class="btn-icon" onclick="closeModal()">✕</button></div><form id="budgetForm"><div class="form-group"><label>Категория</label><select id="budCat">${S.categories.filter(c=>c.type==='expense').map(c=>`<option value="${c.id}">${esc(c.name)}</option>`).join('')}</select></div><div class="form-group"><label>Лимит в месяц (₽)</label><input id="budLimit" type="number" min="1" required></div><button type="submit" class="btn-primary btn-block">Добавить</button></form>`);$('budgetForm').onsubmit=e=>{e.preventDefault();const cid=$('budCat').value,lim=parseFloat($('budLimit').value);if(!(lim>0))return;S.budgets.push({categoryId:cid,limit:lim});save();renderAll();closeModal();};}}
 function openMenu(){openModal(`<div class="modal-header"><h2>Меню</h2><button class="btn-icon" onclick="closeModal()">✕</button></div><div class="menu-list"><button class="menu-item" onclick="openSettings()"><span class="menu-icon">⚙️</span>Настройки</button><button class="menu-item" onclick="openCategoryEditor()"><span class="menu-icon">📂</span>Редактор категорий</button><button class="menu-item" onclick="openCounterparties()"><span class="menu-icon">👥</span>Контрагенты (Долги)</button><button class="menu-item" onclick="exportJSON()"><span class="menu-icon">💾</span>Скачать бэкап (JSON)</button><button class="menu-item" onclick="importJSON()"><span class="menu-icon">📂</span>Восстановить из JSON</button><button class="menu-item warn" onclick="resetAll()"><span class="menu-icon">🗑</span>Сбросить всё</button></div>`);}
+
+window.autoCalculateGoalTarget = function() {
+    const typeEl = document.getElementById('goalType');
+    const targetInput = document.getElementById('goalTarget');
+    if (!typeEl || !targetInput) return;
+
+    const type = typeEl.value;
+    const ids = window._tempSelectedIds || [];
+    
+    if (ids.length === 0) return;
+
+    let total = 0;
+
+    if (type === 'cushion') {
+        total = S.settings.cushionTarget || 300000;
+    } else if (type === 'debt') {
+        ids.forEach(id => {
+            const acc = S.accounts.find(a => a.id === id);
+            if (acc) {
+                const info = getAccountDebtInfo(acc);
+                if (info) total += info.debt;
+            }
+        });
+    } else if (type === 'counterparty') {
+        ids.forEach(id => {
+            if (typeof window.getCounterpartyDebtInfo === 'function') {
+                total += window.getCounterpartyDebtInfo(id).borrowed;
+            }
+        });
+    } else {
+        return;
+    }
+
+    if (total > 0) {
+        targetInput.value = Math.round(total);
+    }
+};
 function openCategoryEditor(){let html=`<div class="modal-header"><h2>Категории</h2><button class="btn-icon" onclick="closeModal()">✕</button></div><div class="chips" style="margin-bottom:10px"><button class="chip active" id="tabInc" onclick="renderCatList('income')">Доходы</button><button class="chip" id="tabExp" onclick="renderCatList('expense')">Расходы</button></div><div style="display:flex;gap:8px;margin-bottom:12px;"><input id="newCatNameInput" type="text" placeholder="Название новой категории" style="flex:1;"><button class="btn-primary" onclick="addCategoryInline()">+</button></div><div id="catList"></div>`;openModal(html);renderCatList('expense');}
 function addCategoryInline(){const name=$('newCatNameInput').value.trim();if(!name)return;const type=$('tabInc').classList.contains('active')?'income':'expense';S.categories.push({id:uid(),type:type,name:name,passive:false});save();$('newCatNameInput').value='';renderCatList(type);}
 function renderCatList(type){$('tabInc').classList.remove('active');$('tabExp').classList.remove('active');if(type==='income')$('tabInc').classList.add('active');else $('tabExp').classList.add('active');const cats=S.categories.filter(c=>c.type===type);let html='';cats.forEach(c=>{html+=`<div style="display:flex;justify-content:space-between;align-items:center;padding:8px 0;border-bottom:1px solid var(--border)"><input type="text" value="${esc(c.name)}" style="width:70%;padding:6px;background:transparent;border:1px solid transparent;border-radius:4px;" onfocus="this.style.border='1px solid var(--border)'" onblur="this.style.border='1px solid transparent';if(this.value.trim()&&this.value!=='${esc(c.name)}'){updateCatName('${c.id}',this.value.trim())}">${c.passive?'<span class="badge">ПАССИВНЫЙ</span>':''}<button class="btn-icon" onclick="deleteCategory('${c.id}')">🗑</button></div>`;});$('catList').innerHTML=html||'<div class="empty">Нет категорий</div>';}
