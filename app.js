@@ -82,6 +82,21 @@ function getAccountDebtInfo(acc) {
     
     return { limit, val, debt, hedgePercent };
 }
+
+window.getCounterpartyDebtInfo = function(cpId) {
+    let borrowed = 0;
+    let repaid = 0;
+    if (typeof S !== 'undefined' && S.transactions) {
+        S.transactions.forEach(t => {
+            if (t.type === 'debt' && t.counterpartyId === cpId) {
+                if (t.debtType === 'borrowed') borrowed += t.amount;
+                if (t.debtType === 'repaid') repaid += t.amount;
+            }
+        });
+    }
+    return { borrowed: Math.max(0, borrowed - repaid) };
+};
+
 function getCat(id){return S.categories.find(c=>c.id===id);}
 function getUSDTRate(){return S.settings.usdtRate.mode==='auto'?(S.settings.usdtRate.lastFetched||S.settings.usdtRate.value):S.settings.usdtRate.value;}
 function accValue(a){if(!a)return 0;if(a.currency==='USDT')return a.balance*getUSDTRate();return a.balance||0;}
@@ -676,18 +691,6 @@ function silentAutoSave(){
     backupToYandexDisk(true);
 }
 
-function getCounterpartyDebt(cpId) {
-    let borrowed = 0; // Нам должны
-    let lent = 0; // Мы должны
-    (S.transactions || []).forEach(tx => {
-        if (tx.counterpartyId === cpId) {
-            if (tx.type === 'income') borrowed += tx.amount; // Пришли деньги — нам должны
-            if (tx.type === 'expense') lent += tx.amount; // Ушли деньги — мы должны
-        }
-    });
-    return { borrowed, lent, net: borrowed - lent };
-}
-
 window._tempSelectedIds = [];
 window.openMultiSelectModal = function(targetType) {
     const curIds = window._tempSelectedIds || [];
@@ -711,12 +714,17 @@ window.openMultiSelectModal = function(targetType) {
 
     if (targetType === 'counterparty') {
         const cps = S.counterparties || [];
+        let hasDebts = false;
         cps.forEach(cp => {
-            const debts = getCounterpartyDebt(cp.id);
-            if (debts.borrowed > 0) {
-                html += renderRow(cp.id, cp.name, 'Долг человеку', `<span style="color:var(--red);">${fmt(debts.borrowed)}</span>`, '🤝');
+            const debtInfo = window.getCounterpartyDebtInfo(cp.id);
+            if (debtInfo.borrowed > 0) {
+                hasDebts = true;
+                html += renderRow(cp.id, cp.name, 'Долг человеку', `<span style="color:var(--red);">${fmt(debtInfo.borrowed)}</span>`, '🤝');
             }
         });
+        if (!hasDebts) {
+            html += `<div class="empty" style="padding:20px; text-align:center; color:var(--muted);">У вас нет активных долгов людям</div>`;
+        }
     } else {
         let accs = S.accounts.filter(a => !a.archived);
         if (targetType === 'cushion') accs = accs.filter(a => a.inCushion);
