@@ -246,10 +246,42 @@ $('modalBackdrop').onclick=e=>{if(e.target===$('modalBackdrop'))closeModal();};
 function toggleNewCpInput(val){const w=$('newCpWrapper');if(w)w.style.display=(val==='__new')?'block':'none';}
 function openTxModal(id){const tx=id?S.transactions.find(t=>t.id===id):null;const isEdit=!!tx;const accs=filterAccountsForDisplay(S.accounts.filter(a=>!a.archived || (tx && (tx.accountId===a.id || tx.toAccountId===a.id))));if(!accs.length){toast('Сначала создайте счёт');return;}const form=tx?{...tx}:{id:null,type:'expense',amount:'',date:today(),note:'',categoryId:S.categories.find(c=>c.type==='expense')?.id,accountId:accs[0]?.id,toAccountId:accs[1]?.id,savingsKind:null,debtType:'lent',counterpartyId:S.counterparties[0]?.id};openModal(`<div class="modal-header"><h2>${isEdit?'Редактировать':'Новая операция'}</h2><button class="btn-icon" onclick="closeModal()">✕</button></div><form id="txForm"><div class="form-group"><label>Тип</label><select id="txType"><option value="expense" ${form.type==='expense'?'selected':''}>Расход</option><option value="income" ${form.type==='income'?'selected':''}>Доход</option><option value="transfer" ${form.type==='transfer'?'selected':''}>Перевод</option><option value="debt" ${form.type==='debt'?'selected':''}>Долг</option></select></div><div class="form-row"><div class="form-group"><label>Сумма</label><input id="txAmount" type="number" step="0.01" min="0.01" value="${form.amount||''}" required></div><div class="form-group"><label>Дата</label><input id="txDate" type="date" value="${form.date||today()}" required></div></div><div class="form-group" id="catGroup"><label>Категория</label><select id="txCategory"></select></div><div class="form-group" id="debtGroup" style="display:none"><label>Направление долга</label><select id="txDebtType"><option value="lent" ${form.debtType==='lent'?'selected':''}>Я дал в долг</option><option value="returned" ${form.debtType==='returned'?'selected':''}>Мне вернули</option><option value="borrowed" ${form.debtType==='borrowed'?'selected':''}>Я взял в долг</option><option value="repaid" ${form.debtType==='repaid'?'selected':''}>Я отдал долг</option></select><label style="margin-top:10px">Контрагент</label><select id="txCounterparty" onchange="toggleNewCpInput(this.value)">${S.counterparties.map(c=>`<option value="${c.id}" ${form.counterpartyId===c.id?'selected':''}>${esc(c.name)}</option>`).join('')}<option value="__new" ${!S.counterparties.length||form.counterpartyId==='__new'?'selected':''}>+ Новый контрагент</option></select><div id="newCpWrapper" style="display:none;margin-top:8px;"><input type="text" id="newCpName" placeholder="Имя нового контрагента"></div></div><div class="form-group"><label id="accLabel">Счёт</label><button type="button" class="custom-select-btn" onclick="openAccountPicker('txAccount','txAccountBadge')"><span id="txAccountName">Выберите счёт</span><span id="txAccountBadge"></span></button><input type="hidden" id="txAccount" value="${form.accountId||''}"></div><div class="form-group" id="toAccGroup" style="display:none"><label>На счёт</label><button type="button" class="custom-select-btn" onclick="openAccountPicker('txToAccount','txToAccountBadge')"><span id="txToAccountName">Выберите счёт</span><span id="txToAccountBadge"></span></button><input type="hidden" id="txToAccount" value="${form.toAccountId||''}"></div><div class="form-group" id="savKindGroup" style="display:none"><label>Классификация перевода</label><select id="txSavKind"><option value="">Авто</option><option value="savings">В накопления</option><option value="investment">В инвестиции</option><option value="withdraw">Снятие</option><option value="ignore">Не учитывать</option></select></div><div class="form-group"><label>Комментарий</label><input id="txNote" type="text" value="${esc(form.note||'')}"></div><button type="submit" class="btn-primary btn-block">${isEdit?'Сохранить':'Добавить'}</button>${isEdit?`<button type="button" class="btn-danger btn-block" style="margin-top:8px" onclick="deleteTx('${id}')">Удалить</button>`:''}</form>`);const typeSel=$('txType');const upd=()=>{const t=typeSel.value;$('catGroup').style.display=(t==='income'||t==='expense')?'':'none';$('toAccGroup').style.display=t==='transfer'?'':'none';$('savKindGroup').style.display=t==='transfer'?'':'none';$('debtGroup').style.display=t==='debt'?'':'none';$('accLabel').textContent=(t==='transfer'||t==='debt')?'Счёт (источник/получатель)':'Счёт';if(t==='debt'){toggleNewCpInput($('txCounterparty').value);}const cats=S.categories.filter(c=>c.type===t);$('txCategory').innerHTML=cats.map(c=>`<option value="${c.id}" ${form.categoryId===c.id?'selected':''}>${esc(c.name)}</option>`).join('');const selA=accs.find(a=>a.id===$('txAccount').value)||accs[0];if(selA){$('txAccount').value=selA.id;updateAccDisplay(selA.id,'txAccountName','txAccountBadge');}const selTo=accs.find(a=>a.id===$('txToAccount').value)||accs[1]||accs[0];if(selTo){$('txToAccount').value=selTo.id;updateAccDisplay(selTo.id,'txToAccountName','txToAccountBadge');}$('txSavKind').value=form.savingsKind||'';};typeSel.onchange=upd;upd();$('txForm').onsubmit=e=>{e.preventDefault();const t=typeSel.value,amt=parseFloat($('txAmount').value);if(!(amt>0)){toast('Сумма > 0');return;}const data={id:id||uid(),type:t,amount:amt,date:$('txDate').value,note:$('txNote').value.trim()};if(t==='transfer'){data.accountId=$('txAccount').value;data.toAccountId=$('txToAccount').value;data.savingsKind=$('txSavKind').value||null;if(data.accountId===data.toAccountId){toast('Разные счета');return;}}else if(t==='debt'){data.accountId=$('txAccount').value;data.debtType=$('txDebtType').value;let cpId=$('txCounterparty').value;if(cpId==='__new'){const newName=$('newCpName').value.trim();if(!newName){toast('Введите имя контрагента');return;}const newCp={id:uid(),name:newName};S.counterparties.push(newCp);cpId=newCp.id;}data.counterpartyId=cpId;}else{data.categoryId=$('txCategory').value;data.accountId=$('txAccount').value;}if(isEdit){S.transactions=S.transactions.filter(x=>x.id!==id);}S.transactions.push(data);save();renderAll();closeModal();toast(isEdit?'Сохранено':'Добавлено');};}
 function updateAccDisplay(accId,nameElId,badgeElId){const a=getAcc(accId);if(!a)return;const b=getBank(a.bankId);$(nameElId).textContent=a.name;$(badgeElId).innerHTML=getBankIndicatorHtml(b);}
-function openAccountPicker(targetInputId,targetBadgeId){const accs=filterAccountsForDisplay(S.accounts.filter(a=>!a.archived&&(!a.hidden||S.ui.showHidden)));const curId=$(targetInputId).value;let html=`<div class="modal-header"><h2>Выберите счёт</h2><button class="btn-icon" onclick="closePicker()">✕</button></div>`;const topBanks=filterBanksForDisplay(S.banks.filter(b=>!b.parentId));topBanks.forEach(b=>{const bAccs=accs.filter(a=>a.bankId===b.id);const subBanks=filterBanksForDisplay(S.banks.filter(sb=>sb.parentId===b.id));let hasAny=bAccs.length>0||subBanks.some(sb=>accs.some(a=>a.bankId===sb.id));if(!hasAny)return;html+=`<div style="font-size:12px;color:var(--muted);font-weight:700;margin:12px 0 4px;">${esc(b.name)}</div>`;subBanks.forEach(sb=>{const sbAccs=accs.filter(a=>a.bankId===sb.id);if(!sbAccs.length)return;html+=`<div style="font-size:11px;color:var(--muted);margin-left:10px;margin-bottom:4px;">↳ ${esc(sb.name)}</div>`;sbAccs.forEach(a=>{const isSel=a.id===curId?'background:var(--accent);color:#fff;':'';const bBadge=getBankIndicatorHtml(sb);html+=`<div class="acc-option" style="${isSel}" onclick="selectAcc('${targetInputId}','${targetBadgeId}','${a.id}')"><div class="info"><span>${esc(a.name)}</span>${bBadge}</div><div style="font-weight:700;">${fmt(accValue(a))}</div></div>`;});});bAccs.forEach(a=>{const isSel=a.id===curId?'background:var(--accent);color:#fff;':'';const bBadge=getBankIndicatorHtml(b);html+=`<div class="acc-option" style="${isSel}" onclick="selectAcc('${targetInputId}','${targetBadgeId}','${a.id}')"><div class="info"><span>${esc(a.name)}</span>${bBadge}</div><div style="font-weight:700;">${fmt(accValue(a))}</div></div>`;});});$('modalContent2').innerHTML=html;$('modalBackdrop2').classList.add('active');}
+function openAccountPicker(targetInputId, targetBadgeId, onlyCredits = false, allowArchived = false) {
+    let accs = filterAccountsForDisplay(S.accounts.filter(a => !a.archived || (allowArchived && a.archived)));
+    if (onlyCredits) {
+        accs = accs.filter(a => a.type === 'credit' && Math.max(0, (a.creditLimit || 0) - accValue(a)) > 0);
+    }
+    const curId = $(targetInputId).value;
+    let html = `<div class="modal-header"><h2>Выберите счёт</h2><button class="btn-icon" onclick="closePicker()">✕</button></div>`;
+    const topBanks = filterBanksForDisplay(S.banks.filter(b => !b.parentId));
+    topBanks.forEach(b => {
+        const bAccs = accs.filter(a => a.bankId === b.id);
+        const subBanks = filterBanksForDisplay(S.banks.filter(sb => sb.parentId === b.id));
+        let hasAny = bAccs.length > 0 || subBanks.some(sb => accs.some(a => a.bankId === sb.id));
+        if (!hasAny) return;
+        html += `<div style="font-size:12px;color:var(--muted);font-weight:700;margin:12px 0 4px;">${esc(b.name)}</div>`;
+        subBanks.forEach(sb => {
+            const sbAccs = accs.filter(a => a.bankId === sb.id);
+            if (!sbAccs.length) return;
+            html += `<div style="font-size:11px;color:var(--muted);margin-left:10px;margin-bottom:4px;">↳ ${esc(sb.name)}</div>`;
+            sbAccs.forEach(a => {
+                const isSel = a.id === curId ? 'background:var(--accent);color:#fff;' : '';
+                const bBadge = getBankIndicatorHtml(sb);
+html += `<div class="acc-option" style="${isSel}" onclick="selectAcc('${targetInputId}','${targetBadgeId}','${a.id}')"><div class="info"><span>${esc(a.name)}</span>${bBadge}</div><div style="text-align:right;">${a.type==='credit'?`<div style="font-weight:700;color:var(--red);">Долг: ${fmt(Math.max(0,(a.creditLimit||0)-accValue(a)))}</div><div style="font-size:11px;color:var(--muted);">из ${fmt(a.creditLimit||0)}</div>`:`<div style="font-weight:700;">${fmt(accValue(a))}</div>`}${a.hedgeFor?'<div style="font-size:10px;color:var(--muted);">🛡️ Хедж</div>':''}</div></div>`;
+            });
+        });
+        bAccs.forEach(a => {
+            const isSel = a.id === curId ? 'background:var(--accent);color:#fff;' : '';
+            const bBadge = getBankIndicatorHtml(b);
+            html += `<div class="acc-option" style="${isSel}" onclick="selectAcc('${targetInputId}','${targetBadgeId}','${a.id}')"><div class="info"><span>${esc(a.name)}</span>${bBadge}</div><div style="font-weight:700;">${fmt(accValue(a))}</div></div>`;
+        });
+    });
+    $('modalContent2').innerHTML = html;
+    $('modalBackdrop2').classList.add('active');
+}
 function closePicker(){$('modalBackdrop2').classList.remove('active');}
 $('modalBackdrop2').onclick=e=>{if(e.target===$('modalBackdrop2'))closePicker();};
-function selectAcc(targetInputId,targetBadgeId,accId){$(targetInputId).value=accId;const a=getAcc(accId);const b=getBank(a.bankId);$(targetInputId+'Name').textContent=a.name;$(targetBadgeId).innerHTML=getBankIndicatorHtml(b);closePicker();}
+function selectAcc(targetInputId,targetBadgeId,accId){$(targetInputId).value=accId;const a=getAcc(accId);const b=getBank(a.bankId);const nameEl=$(targetInputId+'Name');if(nameEl)nameEl.textContent=a.name;else{$('goalAccountName').textContent=a.name;}$(targetBadgeId).innerHTML=getBankIndicatorHtml(b);closePicker();}
 function deleteTx(id){const tx=S.transactions.find(t=>t.id===id);if(!tx)return;const backup=JSON.parse(JSON.stringify(S.transactions));S.transactions=S.transactions.filter(t=>t.id!==id);save();renderAll();closeModal();toast('Операция удалена',()=>{S.transactions=backup;save();renderAll();},'Отменить');}
 function openReconcileModal(accId){
     const acc=getAcc(accId);
@@ -586,13 +618,29 @@ function openGoalModal(id = null) {
                     <option value="debt" ${goal && goal.type === 'debt' ? 'selected' : ''}>Погашение кредита</option>
                     <option value="cushion" ${goal && goal.type === 'cushion' ? 'selected' : ''}>Подушка безопасности</option>
                 </select>
+                <script>
+                    setTimeout(() => {
+                        const typeSel = document.getElementById('goalType');
+                        if (typeSel) {
+                            typeSel.onchange = function() {
+                                const btn = document.getElementById('goalAccBtn');
+                                if (this.value === 'debt') {
+                                    btn.setAttribute('onclick', "openAccountPicker('goalAccount', 'goalAccountBadge', true)");
+                                } else {
+                                    btn.setAttribute('onclick', "openAccountPicker('goalAccount', 'goalAccountBadge', false)");
+                                }
+                            };
+                            typeSel.dispatchEvent(new Event('change'));
+                        }
+                    }, 100);
+                </script>
             </div>
             <div class="form-group" id="goalAccGroup">
                 <label>Привязать к счету</label>
-                <select id="goalAccount">
-                    <option value="">-- Выберите счет --</option>
-                    ${activeAccs.map(a => `<option value="${a.id}" ${goal && goal.linkedAccountId === a.id ? 'selected' : ''}>${esc(a.name)} (${fmt(accValue(a))})</option>`).join('')}
-                </select>
+                <button type="button" class="custom-select-btn" id="goalAccBtn" onclick="openAccountPicker('goalAccount', 'goalAccountBadge', false)">
+                    <span id="goalAccountName">${goal && goal.linkedAccountId ? 'Счёт выбран' : 'Выберите счёт'}</span>
+                </button>
+                <input type="hidden" id="goalAccount" value="${goal ? goal.linkedAccountId : ''}">
             </div>
             <div class="form-group">
                 <label>Целевая сумма (₽)</label>
