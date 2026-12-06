@@ -769,7 +769,6 @@ window.toggleMultiSelect = function(id) {
 window.confirmMultiSelect = function() {
     closePicker();
     if (typeof window.renderGoalTags === 'function') window.renderGoalTags();
-    if (typeof window.autoCalculateGoalTarget === 'function') window.autoCalculateGoalTarget();
 };
 
 function openGoalModal(id = null) {
@@ -804,7 +803,7 @@ function openGoalModal(id = null) {
 
             <div class="form-group">
                 <label>Целевая сумма (₽)</label>
-                <input id="goalTarget" type="number" min="1" placeholder="200000" value="${goal ? goal.targetAmount : ''}">
+                <input id="goalTarget" type="number" min="1" placeholder="200000" value="${goal ? goal.targetAmount : ''}" required>
             </div>
             <div class="form-group">
                 <label>Срок (необязательно)</label>
@@ -870,49 +869,9 @@ window.renderGoalTags = function() {
     }).join('');
 };
 
-window.autoCalculateGoalTarget = function() {
-    const typeEl = document.getElementById('goalType');
-    const targetInput = document.getElementById('goalTarget');
-    if (!typeEl || !targetInput) return;
-
-    const type = typeEl.value;
-    const ids = window._tempSelectedIds || [];
-    
-    if (ids.length === 0) return;
-
-    let total = 0;
-
-    if (type === 'cushion') {
-        total = S.settings.cushionTarget || 300000;
-    } else if (type === 'debt') {
-        ids.forEach(id => {
-            const acc = S.accounts.find(a => a.id === id);
-            if (acc) {
-                const info = getAccountDebtInfo(acc);
-                if (info) total += info.debt;
-            }
-        });
-    } else if (type === 'counterparty') {
-        ids.forEach(id => {
-            if (typeof window.getCounterpartyDebtInfo === 'function') {
-                total += window.getCounterpartyDebtInfo(id).borrowed;
-            }
-        });
-    } else {
-        return;
-    }
-
-    console.log('Auto-calc total:', total);
-
-    if (total > 0) {
-        targetInput.value = Math.round(total);
-    }
-};
-
 window.removeGoalTag = function(id) {
     window._tempSelectedIds = window._tempSelectedIds.filter(x => x !== id);
-    if (typeof window.renderGoalTags === 'function') window.renderGoalTags();
-    if (typeof window.autoCalculateGoalTarget === 'function') window.autoCalculateGoalTarget();
+    window.renderGoalTags();
 };
 
 function deleteGoal(id) {
@@ -985,4 +944,23 @@ function renderGoals(){
                 <div style="display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:8px;">
                     <div style="font-weight:700; font-size:16px;">${esc(goal.title)}</div>
                     ${goal.deadline ? `<div style="font-size:12px; color:var(--muted);">до ${new Date(goal.deadline).toLocaleDateString('ru-RU')}</div>` : ''}
-                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           
+                </div>
+                <div style="display:flex; justify-content:space-between; font-size:13px; margin-bottom:6px;">
+                    <span>${labelCurrent} <strong>${fmt(currentAmount)}</strong></span>
+                    <span>Цель <strong>${fmt(goal.targetAmount)}</strong></span>
+                </div>
+                <div class="progress" style="height:10px; border-radius:5px; background:var(--card2); overflow:hidden;">
+                    <div style="width:${percent}%; height:100%; background:${color}; transition:width 0.3s;"></div>
+                </div>
+                <div style="text-align:right; font-size:11px; font-weight:bold; margin-top:6px; color:${color};">${percent}%</div>
+            </div>
+        `;
+    });
+
+    html += `</div>`;
+    el.innerHTML = html;
+}
+
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')silentAutoSave();});
+window.addEventListener('pagehide',silentAutoSave);
+window.addEventListener('beforeunload',()=>{save(false);});
