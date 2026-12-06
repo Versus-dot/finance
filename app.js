@@ -675,9 +675,97 @@ function silentAutoSave(){
     if(!hasLocalUnsavedChanges())return;
     backupToYandexDisk(true);
 }
+
+function getCounterpartyDebt(cpId) {
+    let borrowed = 0; // Нам должны
+    let lent = 0; // Мы должны
+    (S.transactions || []).forEach(tx => {
+        if (tx.counterpartyId === cpId) {
+            if (tx.type === 'income') borrowed += tx.amount; // Пришли деньги — нам должны
+            if (tx.type === 'expense') lent += tx.amount; // Ушли деньги — мы должны
+        }
+    });
+    return { borrowed, lent, net: borrowed - lent };
+}
+
+window._tempSelectedIds = [];
+window.openMultiSelectModal = function(targetType) {
+    const curIds = window._tempSelectedIds || [];
+    let html = `<div class="modal-header"><h2>Выберите ${targetType === 'counterparty' ? 'контрагентов' : 'счета'}</h2><button class="btn-icon" onclick="closePicker()">✕</button></div>`;
+    html += `<div style="max-height:50vh; overflow-y:auto; margin-bottom:80px;">`;
+    
+    const renderRow = (id, name, subtext, amountText, iconHtml) => {
+        const isSel = curIds.includes(id);
+        const bg = isSel ? 'background:var(--accent); color:#fff;' : '';
+        return `<div class="acc-option" style="${bg} padding:12px 16px; border-bottom:1px solid var(--border); display:flex; justify-content:space-between; align-items:center; cursor:pointer;" onclick="window.toggleMultiSelect('${id}')">
+            <div style="display:flex; align-items:center; gap:10px;">
+                ${iconHtml}
+                <div>
+                    <div style="font-weight:600; font-size:14px;">${esc(name)}</div>
+                    <div style="font-size:11px; ${isSel?'color:#ddd':'color:var(--muted);'}">${esc(subtext)}</div>
+                </div>
+            </div>
+            <div style="font-weight:700;">${amountText}</div>
+        </div>`;
+    };
+
+    if (targetType === 'counterparty') {
+        const cps = S.counterparties || [];
+        cps.forEach(cp => {
+            const debts = getCounterpartyDebt(cp.id);
+            if (debts.borrowed > 0) {
+                html += renderRow(cp.id, cp.name, 'Долг человеку', `<span style="color:var(--red);">${fmt(debts.borrowed)}</span>`, '🤝');
+            }
+        });
+    } else {
+        let accs = S.accounts.filter(a => !a.archived);
+        if (targetType === 'cushion') accs = accs.filter(a => a.inCushion);
+        else if (targetType === 'debt') accs = accs.filter(a => a.type === 'credit' && Math.max(0, (a.creditLimit || 0) - accValue(a)) > 0);
+        
+        accs.forEach(a => {
+            const bank = S.banks.find(b => b.id === a.bankId);
+            const bankName = bank ? bank.name : 'Банк';
+            let amountStr = '';
+            let icon = '💼';
+            if (a.type === 'credit') {
+                icon = '💳';
+                const debt = Math.max(0, (a.creditLimit || 0) - accValue(a));
+                amountStr = `<span style="color:var(--red);">${fmt(debt)}</span>`;
+            } else {
+                if (a.type === 'cash') icon = '💵';
+                else if (a.type === 'deposit' || a.type === 'savings') icon = '🏦';
+                amountStr = fmt(accValue(a));
+            }
+            html += renderRow(a.id, a.name, bankName, amountStr, `<span style="font-size:20px;">${icon}</span>`);
+        });
+    }
+    html += `</div>`;
+    
+    html += `<div style="position:sticky; bottom:0; background:var(--card); padding:12px; border-top:1px solid var(--border);">
+        <button class="btn-primary btn-block" onclick="window.confirmMultiSelect()">Готово (Выбрано: ${curIds.length})</button>
+    </div>`;
+
+    document.getElementById('modalContent2').innerHTML = html;
+    document.getElementById('modalBackdrop2').classList.add('active');
+};
+
+window.toggleMultiSelect = function(id) {
+    if (!window._tempSelectedIds) window._tempSelectedIds = [];
+    const idx = window._tempSelectedIds.indexOf(id);
+    if (idx > -1) window._tempSelectedIds.splice(idx, 1);
+    else window._tempSelectedIds.push(id);
+    const type = document.getElementById('goalType') ? document.getElementById('goalType').value : 'savings';
+    window.openMultiSelectModal(type);
+};
+
+window.confirmMultiSelect = function() {
+    closePicker();
+    if (typeof window.renderGoalTags === 'function') window.renderGoalTags();
+};
+
 function openGoalModal(id = null) {
-    const activeAccs = S.accounts.filter(a => !a.archived);
     const goal = id ? (S.goals || []).find(g => g.id === id) : null;
+    window._tempSelectedIds = goal && goal.linkedAccountIds ? [...goal.linkedAccountIds] : [];
     
     openModal(`
         <div class="modal-header"><h2>${id ? 'Редактировать цель' : 'Новая цель'}</h2><button class="btn-icon" onclick="closeModal()">✕</button></div>
@@ -688,39 +776,45 @@ function openGoalModal(id = null) {
             </div>
             <div class="form-group">
                 <label>Тип цели</label>
-                <select id="goalType">
-                    <option value="savings" ${goal && goal.type === 'savings' ? 'selected' : ''}>Накопление (привязка к счету)</option>
+                <select id="goalType" onchange="window.updateGoalTypeUI()">
+                    <option value="savings" ${goal && goal.type === 'savings' ? 'selected' : ''}>Накопление</option>
                     <option value="debt" ${goal && goal.type === 'debt' ? 'selected' : ''}>Погашение кредита</option>
+                    <option value="counterparty" ${goal && goal.type === 'counterparty' ? 'selected' : ''}>Долг контрагенту</option>
                     <option value="cushion" ${goal && goal.type === 'cushion' ? 'selected' : ''}>Подушка безопасности</option>
                 </select>
             </div>
-            <div class="form-group" id="goalAccGroup">
-                <label>Привязать к счету</label>
-                <button type="button" class="custom-select-btn" id="goalAccBtn" onclick="openAccountPicker('goalAccount', 'goalAccountBadge', ${goal && goal.type === 'debt'})">
-                    <span id="goalAccountName">${goal && goal.linkedAccountId ? 'Счёт выбран' : 'Выберите счёт'}</span>
+            
+            <div class="form-group">
+                <label>Привязать к счетам</label>
+                <div id="goalTagsContainer" style="display:flex; flex-wrap:wrap; gap:6px; margin-bottom:8px;"></div>
+                <button type="button" class="custom-select-btn" onclick="window.openMultiSelectModal(document.getElementById('goalType').value)">
+                    + Добавить / Изменить
                 </button>
-                <input type="hidden" id="goalAccount" value="${goal ? goal.linkedAccountId : ''}">
+                <input type="hidden" id="goalAccountIds" value="${window._tempSelectedIds.join(',')}">
             </div>
+
             <div class="form-group">
                 <label>Целевая сумма (₽)</label>
                 <input id="goalTarget" type="number" min="1" placeholder="200000" value="${goal ? goal.targetAmount : ''}" required>
             </div>
             <div class="form-group">
-                <label>Срок (дата достижения)</label>
-                <input id="goalDeadline" type="date" value="${goal ? goal.deadline : ''}" required>
+                <label>Срок (необязательно)</label>
+                <input id="goalDeadline" type="date" value="${goal && goal.deadline ? goal.deadline : ''}">
             </div>
             <button type="submit" class="btn-primary btn-block">${id ? 'Сохранить изменения' : 'Создать цель'}</button>
             ${id ? `<button type="button" class="btn-danger btn-block" style="margin-top:8px" onclick="deleteGoal('${id}')">Удалить цель</button>` : ''}
         </form>
     `);
 
+    setTimeout(() => { if(typeof window.renderGoalTags === 'function') window.renderGoalTags(); }, 50);
+
     document.getElementById('goalForm').onsubmit = function(e) {
         e.preventDefault();
         const title = document.getElementById('goalTitle').value.trim();
         const type = document.getElementById('goalType').value;
         const target = parseFloat(document.getElementById('goalTarget').value);
-        const deadline = document.getElementById('goalDeadline').value;
-        const linkedAccountId = document.getElementById('goalAccount').value || null;
+        const deadline = document.getElementById('goalDeadline').value || null;
+        const linkedAccountIds = window._tempSelectedIds || [];
 
         if (!title || isNaN(target) || target <= 0) {
             toast('Заполните все поля корректно');
@@ -732,41 +826,45 @@ function openGoalModal(id = null) {
         if (id) {
             const g = S.goals.find(x => x.id === id);
             if (g) {
-                g.title = title;
-                g.type = type;
-                g.targetAmount = target;
-                g.deadline = deadline;
-                g.linkedAccountId = linkedAccountId;
+                g.title = title; g.type = type; g.targetAmount = target; g.deadline = deadline; g.linkedAccountIds = linkedAccountIds;
             }
         } else {
-            S.goals.push({
-                id: uid(),
-                title: title,
-                type: type,
-                targetAmount: target,
-                deadline: deadline,
-                linkedAccountId: linkedAccountId
-            });
+            S.goals.push({ id: uid(), title, type, targetAmount: target, deadline, linkedAccountIds });
         }
 
-        save();
-        renderGoals();
-        closeModal();
-        toast(id ? 'Цель обновлена!' : 'Цель создана!');
+        save(); renderGoals(); closeModal(); toast('Цель сохранена!');
     };
-
-    const typeSel = document.getElementById('goalType');
-    if (typeSel) {
-        typeSel.onchange = function() {
-            const btn = document.getElementById('goalAccBtn');
-            if (this.value === 'debt') {
-                btn.setAttribute('onclick', "openAccountPicker('goalAccount', 'goalAccountBadge', true)");
-            } else {
-                btn.setAttribute('onclick', "openAccountPicker('goalAccount', 'goalAccountBadge', false)");
-            }
-        };
-    }
 }
+
+window.updateGoalTypeUI = function() {
+    window._tempSelectedIds = [];
+    window.renderGoalTags();
+};
+
+window.renderGoalTags = function() {
+    const container = document.getElementById('goalTagsContainer');
+    if (!container) return;
+    const ids = window._tempSelectedIds || [];
+    if (ids.length === 0) { container.innerHTML = '<span style="font-size:12px; color:var(--muted);">Ничего не выбрано</span>'; return; }
+    
+    container.innerHTML = ids.map(id => {
+        let name = 'Счет';
+        const acc = S.accounts.find(a => a.id === id);
+        if (acc) name = acc.name;
+        else {
+            const cp = S.counterparties.find(c => c.id === id);
+            if (cp) name = cp.name;
+        }
+        return `<span style="background:var(--card2); padding:4px 8px; border-radius:6px; font-size:12px; display:flex; align-items:center; gap:4px;">
+            ${esc(name)} <span style="cursor:pointer; color:var(--red); font-weight:bold;" onclick="window.removeGoalTag('${id}')">✕</span>
+        </span>`;
+    }).join('');
+};
+
+window.removeGoalTag = function(id) {
+    window._tempSelectedIds = window._tempSelectedIds.filter(x => x !== id);
+    window.renderGoalTags();
+};
 
 function deleteGoal(id) {
     if (!confirm('Вы уверены, что хотите удалить эту цель?')) return;
