@@ -67,7 +67,7 @@
     const originalSave = window.save;
     window.save = function(isUserAction = true) {
         if (isUserAction && typeof S !== 'undefined' && window._prevState) {
-            ['accounts', 'transactions', 'banks', 'categories', 'budgets', 'debts'].forEach(key => {
+            ['accounts', 'transactions', 'banks', 'categories', 'budgets', 'debts', 'goals'].forEach(key => {
                 if (!S[key] || !window._prevState[key]) return;
                 S[key].forEach(newItem => {
                     const oldItem = window._prevState[key].find(x => x.id === newItem.id);

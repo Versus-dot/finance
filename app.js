@@ -45,6 +45,7 @@ function load(){
         if(r){
             const p=JSON.parse(r);
             S={...defaultState(),...p};
+            if(!S.goals)S.goals=[];
             if(!S.banks.length)S.banks=defaultState().banks;
             if(S.settings.finuslugiEnabled===undefined){
                 const hasFinu=S.accounts.some(a=>isFinuslugiBank(a.bankId));
