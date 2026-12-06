@@ -77,12 +77,19 @@
             const pct = total > 0 ? (val / total * 100).toFixed(1) : 0;
             const bank = S.banks.find(b => b.id === acc.bankId);
             const bankName = bank ? bank.name : 'Банк';
-            const icon = acc.type === 'credit' ? '💳' : acc.type === 'cash' ? '💵' : acc.type === 'brokerage' || acc.type === 'iis' ? '📈' : acc.type === 'deposit' || acc.type === 'savings' ? '🏦' : '💼';
+            let iconColor = 'var(--text)';
+            if (acc.type === 'credit') iconColor = '#a53b3b';
+            else if (['debit', 'finu_wallet'].includes(acc.type)) iconColor = '#4d7fff';
+            else if (acc.type === 'cash') iconColor = 'var(--green)';
+            else if (['brokerage', 'iis', 'invest_kopilka'].includes(acc.type)) iconColor = '#a78bfa';
+            else if (['deposit', 'savings'].includes(acc.type)) iconColor = '#00d2d3';
+
+            const iconSvg = getSVG(acc.type);
             
             listHtml += `
                 <div style="display:flex; justify-content:space-between; align-items:center; padding:12px 0; border-bottom:1px solid var(--border);">
                     <div style="display:flex; align-items:center; gap:10px;">
-                        <span style="font-size:20px;">${icon}</span>
+                        <div style="color:${iconColor}; width:24px; height:24px; flex-shrink:0;">${iconSvg}</div>
                         <div>
                             <div style="font-weight:600; font-size:14px;">${esc(acc.name)}</div>
                             <div style="font-size:11px; color:var(--muted);">${esc(bankName)} · ${pct}%</div>
@@ -142,12 +149,14 @@
             const bank = S.banks.find(b => b.id === acc.bankId);
             const bankName = bank ? bank.name : 'Банк';
             
+            const iconColor = '#a53b3b';
+            const iconSvg = getSVG('credit');
             const hedgeHtml = hedgePercent > 0 ? ` · <span>🛡️ Хеджирована на ${hedgePercent}%</span>` : '';
 
             listHtml += `
                 <div style="display:flex; justify-content:space-between; align-items:center; padding:12px 0; border-bottom:1px solid var(--border);">
                     <div style="display:flex; align-items:center; gap:10px;">
-                        <span style="font-size:20px;">💳</span>
+                        <div style="color:${iconColor}; width:24px; height:24px; flex-shrink:0;">${iconSvg}</div>
                         <div>
                             <div style="font-weight:600; font-size:14px;">${esc(acc.name)}</div>
                             <div style="font-size:11px; color:var(--muted);">${esc(bankName)} · Лимит: ${fmt(limit)}${hedgeHtml}</div>
