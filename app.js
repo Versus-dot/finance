@@ -567,40 +567,42 @@ function silentAutoSave(){
     if(!hasLocalUnsavedChanges())return;
     backupToYandexDisk(true);
 }
-function openGoalModal() {
+function openGoalModal(id = null) {
     const activeAccs = S.accounts.filter(a => !a.archived);
+    const goal = id ? (S.goals || []).find(g => g.id === id) : null;
     
     openModal(`
-        <div class="modal-header"><h2>Новая цель</h2><button class="btn-icon" onclick="closeModal()">✕</button></div>
+        <div class="modal-header"><h2>${id ? 'Редактировать цель' : 'Новая цель'}</h2><button class="btn-icon" onclick="closeModal()">✕</button></div>
         <form id="goalForm">
             <div class="form-group">
                 <label>Название цели</label>
-                <input id="goalTitle" type="text" placeholder="Например, Видеокарта" required>
+                <input id="goalTitle" type="text" placeholder="Например, Отпуск" value="${goal ? esc(goal.title) : ''}" required>
             </div>
             <div class="form-group">
                 <label>Тип цели</label>
                 <select id="goalType">
-                    <option value="savings">Накопление (привязка к счету)</option>
-                    <option value="debt">Погашение кредита</option>
-                    <option value="cushion">Подушка безопасности</option>
+                    <option value="savings" ${goal && goal.type === 'savings' ? 'selected' : ''}>Накопление (привязка к счету)</option>
+                    <option value="debt" ${goal && goal.type === 'debt' ? 'selected' : ''}>Погашение кредита</option>
+                    <option value="cushion" ${goal && goal.type === 'cushion' ? 'selected' : ''}>Подушка безопасности</option>
                 </select>
             </div>
             <div class="form-group" id="goalAccGroup">
                 <label>Привязать к счету</label>
                 <select id="goalAccount">
                     <option value="">-- Выберите счет --</option>
-                    ${activeAccs.map(a => `<option value="${a.id}">${esc(a.name)} (${fmt(accValue(a))})</option>`).join('')}
+                    ${activeAccs.map(a => `<option value="${a.id}" ${goal && goal.linkedAccountId === a.id ? 'selected' : ''}>${esc(a.name)} (${fmt(accValue(a))})</option>`).join('')}
                 </select>
             </div>
             <div class="form-group">
                 <label>Целевая сумма (₽)</label>
-                <input id="goalTarget" type="number" min="1" placeholder="200000" required>
+                <input id="goalTarget" type="number" min="1" placeholder="200000" value="${goal ? goal.targetAmount : ''}" required>
             </div>
             <div class="form-group">
                 <label>Срок (дата достижения)</label>
-                <input id="goalDeadline" type="date" required>
+                <input id="goalDeadline" type="date" value="${goal ? goal.deadline : ''}" required>
             </div>
-            <button type="submit" class="btn-primary btn-block">Создать цель</button>
+            <button type="submit" class="btn-primary btn-block">${id ? 'Сохранить изменения' : 'Создать цель'}</button>
+            ${id ? `<button type="button" class="btn-danger btn-block" style="margin-top:8px" onclick="deleteGoal('${id}')">Удалить цель</button>` : ''}
         </form>
     `);
 
@@ -619,20 +621,40 @@ function openGoalModal() {
 
         if (!S.goals) S.goals = [];
 
-        S.goals.push({
-            id: uid(),
-            title: title,
-            type: type,
-            targetAmount: target,
-            deadline: deadline,
-            linkedAccountId: linkedAccountId
-        });
+        if (id) {
+            const g = S.goals.find(x => x.id === id);
+            if (g) {
+                g.title = title;
+                g.type = type;
+                g.targetAmount = target;
+                g.deadline = deadline;
+                g.linkedAccountId = linkedAccountId;
+            }
+        } else {
+            S.goals.push({
+                id: uid(),
+                title: title,
+                type: type,
+                targetAmount: target,
+                deadline: deadline,
+                linkedAccountId: linkedAccountId
+            });
+        }
 
         save();
         renderGoals();
         closeModal();
-        toast('Цель создана!');
+        toast(id ? 'Цель обновлена!' : 'Цель создана!');
     };
+}
+
+function deleteGoal(id) {
+    if (!confirm('Вы уверены, что хотите удалить эту цель?')) return;
+    S.goals = S.goals.filter(g => g.id !== id);
+    save();
+    renderGoals();
+    closeModal();
+    toast('Цель удалена');
 }
 
 function renderGoals(){
@@ -673,7 +695,7 @@ function renderGoals(){
         let color = percent >= 100 ? 'var(--green)' : 'var(--accent)';
         
         html += `
-            <div class="card" style="padding:16px; position:relative;">
+            <div class="card" style="padding:16px; position:relative; cursor:pointer;" onclick="openGoalModal('${goal.id}')">
                 <div style="display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:8px;">
                     <div style="font-weight:700; font-size:16px;">${esc(goal.title)}</div>
                     <div style="font-size:12px; color:var(--muted);">${goal.deadline ? 'до ' + new Date(goal.deadline).toLocaleDateString('ru-RU') : ''}</div>
