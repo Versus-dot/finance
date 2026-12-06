@@ -684,7 +684,8 @@ function renderGoals(){
             const acc = S.accounts.find(a => a.id === goal.linkedAccountId);
             if (acc) {
                 if (goal.type === 'debt' && acc.type === 'credit') {
-                    currentAmount = Math.max(0, (acc.creditLimit || 0) - accValue(acc));
+                    const currentDebt = Math.max(0, (acc.creditLimit || 0) - accValue(acc));
+                    currentAmount = Math.max(0, goal.targetAmount - currentDebt);
                 } else {
                     currentAmount = accValue(acc);
                 }
@@ -701,7 +702,7 @@ function renderGoals(){
                     <div style="font-size:12px; color:var(--muted);">${goal.deadline ? 'до ' + new Date(goal.deadline).toLocaleDateString('ru-RU') : ''}</div>
                 </div>
                 <div style="display:flex; justify-content:space-between; font-size:13px; margin-bottom:6px;">
-                    <span>Собрано <strong>${fmt(currentAmount)}</strong></span>
+                    <span>${goal.type === 'debt' ? 'Выплачено' : 'Собрано'} <strong>${fmt(currentAmount)}</strong></span>
                     <span>Цель <strong>${fmt(goal.targetAmount)}</strong></span>
                 </div>
                 <div class="progress" style="height:10px; border-radius:5px; background:var(--card2); overflow:hidden;">
