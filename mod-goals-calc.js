@@ -31,7 +31,8 @@
             ids.forEach(id => {
                 const acc = S.accounts.find(a => a.id === id);
                 if (acc && acc.type === 'credit') {
-                    total += (acc.creditLimit || 0); // Берем лимит карты как изначальный долг
+                    const currentDebt = Math.max(0, (acc.creditLimit || 0) - accValue(acc));
+                    total += currentDebt;
                 }
             });
         } else if (type === 'counterparty') {
