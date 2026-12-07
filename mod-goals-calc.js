@@ -30,9 +30,8 @@
         } else if (type === 'debt') {
             ids.forEach(id => {
                 const acc = S.accounts.find(a => a.id === id);
-                if (acc && typeof getAccountDebtInfo === 'function') {
-                    const info = getAccountDebtInfo(acc);
-                    if (info) total += info.debt;
+                if (acc && acc.type === 'credit') {
+                    total += (acc.creditLimit || 0); // Берем лимит карты как изначальный долг
                 }
             });
         } else if (type === 'counterparty') {
@@ -147,5 +146,86 @@
 
         document.getElementById('modalContent2').innerHTML = html;
         document.getElementById('modalBackdrop2').classList.add('active');
+    };
+
+    // 6. Перехват renderGoals для правильного расчета прогресса кредитов
+    window.renderGoals = function() {
+        const el = document.getElementById('page-goals');
+        if(!el) return;
+        
+        if (!S.goals || S.goals.length === 0) {
+            el.innerHTML = `
+                <div class="card" style="text-align:center; padding: 40px 20px;">
+                    <div style="font-size:48px; margin-bottom:16px;">🎯</div>
+                    <h2 style="margin-bottom:8px;">У вас пока нет целей</h2>
+                    <p style="color:var(--muted); font-size:14px; margin-bottom:20px;">Создавайте цели, чтобы копить на мечты или гасить кредиты.</p>
+                    <button class="btn-primary btn-block" onclick="openGoalModal()">+ Создать цель</button>
+                </div>
+            `;
+            return;
+        }
+
+        let html = `<button class="btn-primary btn-block" style="margin-bottom:12px" onclick="openGoalModal()">+ Создать цель</button>`;
+        html += `<div style="display:flex; flex-direction:column; gap:12px;">`;
+
+        S.goals.forEach(goal => {
+            let currentAmount = 0;
+            const ids = goal.linkedAccountIds || (goal.linkedAccountId ? [goal.linkedAccountId] : []);
+
+            if (goal.type === 'savings' || goal.type === 'cushion') {
+                ids.forEach(id => {
+                    const acc = S.accounts.find(a => a.id === id);
+                    if (acc) currentAmount += accValue(acc);
+                });
+            } else if (goal.type === 'debt') {
+                let realDebt = 0;
+                ids.forEach(id => {
+                    const acc = S.accounts.find(a => a.id === id);
+                    if (acc && acc.type === 'credit') {
+                        const limit = acc.creditLimit || 0;
+                        const val = accValue(acc);
+                        const originalDebt = Math.max(0, limit - val);
+                        const hedges = S.accounts.filter(x => x.hedgeFor === acc.id && !x.archived);
+                        const hedgeAmount = hedges.reduce((sum, h) => sum + accValue(h), 0);
+                        realDebt += Math.max(0, originalDebt - hedgeAmount);
+                    }
+                });
+                currentAmount = Math.max(0, goal.targetAmount - realDebt);
+            } else if (goal.type === 'counterparty') {
+                let totalDebt = 0;
+                ids.forEach(id => {
+                    if (typeof window.getCounterpartyDebtInfo === 'function') {
+                        totalDebt += window.getCounterpartyDebtInfo(id).borrowed;
+                    }
+                });
+                currentAmount = Math.max(0, goal.targetAmount - totalDebt);
+            }
+
+            const percent = goal.targetAmount > 0 ? Math.min(100, Math.round((currentAmount / goal.targetAmount) * 100)) : 0;
+            let color = percent >= 100 ? 'var(--green)' : 'var(--accent)';
+            
+            const isDebtType = goal.type === 'debt' || goal.type === 'counterparty';
+            const labelCurrent = isDebtType ? 'Выплачено' : 'Собрано';
+
+            html += `
+                <div class="card" style="padding:16px; position:relative; cursor:pointer;" onclick="openGoalModal('${goal.id}')">
+                    <div style="display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:8px;">
+                        <div style="font-weight:700; font-size:16px;">${esc(goal.title)}</div>
+                        ${goal.deadline ? `<div style="font-size:12px; color:var(--muted);">до ${new Date(goal.deadline).toLocaleDateString('ru-RU')}</div>` : ''}
+                    </div>
+                    <div style="display:flex; justify-content:space-between; font-size:13px; margin-bottom:6px;">
+                        <span>${labelCurrent} <strong>${fmt(currentAmount)}</strong></span>
+                        <span>Цель <strong>${fmt(goal.targetAmount)}</strong></span>
+                    </div>
+                    <div class="progress" style="height:10px; border-radius:5px; background:var(--card2); overflow:hidden;">
+                        <div style="width:${percent}%; height:100%; background:${color}; transition:width 0.3s;"></div>
+                    </div>
+                    <div style="text-align:right; font-size:11px; font-weight:bold; margin-top:6px; color:${color};">${percent}%</div>
+                </div>
+            `;
+        });
+
+        html += `</div>`;
+        el.innerHTML = html;
     };
 })();
