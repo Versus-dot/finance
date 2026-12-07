@@ -218,6 +218,7 @@
                         <span>${labelCurrent} <strong>${fmt(currentAmount)}</strong></span>
                         <span>Цель <strong>${fmt(goal.targetAmount)}</strong></span>
                     </div>
+                    ${isDebtType ? `<div style="font-size:12px; color:#a53b3b; margin-bottom:8px;">Осталось выплатить: <strong>${fmt(goal.targetAmount - currentAmount)}</strong></div>` : ''}
                     <div class="progress" style="height:10px; border-radius:5px; background:var(--card2); overflow:hidden;">
                         <div style="width:${percent}%; height:100%; background:${color}; transition:width 0.3s;"></div>
                     </div>
