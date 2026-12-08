@@ -1,8 +1,8 @@
 // ==========================================
-// МОДУЛЬ СИНХРОНИЗАЦИИ (mod-sync.js) v4 (Manual + Delete Log)
+// МОДУЛЬ СИНХРОНИЗАЦИИ (mod-sync.js) v5 (FinanceApp paths)
 // ==========================================
 (function() {
-    console.log("✅ Модуль синхронизации (mod-sync.js) v4 загружен");
+    console.log("✅ Модуль синхронизации (mod-sync.js) v5 загружен");
 
     const originalFetch = window.fetch;
     window.fetch = function(url, options) {
@@ -20,6 +20,9 @@
     window.checkCloudSync = function() {};
     window.silentAutoSave = function() {};
 
+    const PROXY = 'https://functions.yandexcloud.net/d4ef6t7rvpthq7cihjtm';
+    const SYNC_FILE_PATH = 'FinanceApp/sync/main-backup.json';
+
     const originalBackup = window.backupToYandexDisk; 
     window.backupToYandexDisk = async function(silent = false) { 
         if (typeof S !== 'undefined') { 
@@ -34,16 +37,6 @@
             await window.syncSmart(true);
         }
     };
-
-    setTimeout(() => { 
-        if (localStorage.getItem('financeApp_isReset') === 'true') { 
-            const banner = document.createElement('div'); 
-            banner.id = 'restoreBanner'; 
-            banner.innerHTML = `<span>Данные очищены. Восстановить из облака?</span><button onclick="window.syncSmart(true)">Восстановить</button>`; 
-            const main = document.querySelector('main'); 
-            if (main) main.prepend(banner); 
-        } 
-    }, 1000);
 
     if (!window._prevState && typeof S !== 'undefined') {
         window._prevState = JSON.parse(JSON.stringify(S));
@@ -85,7 +78,6 @@
             window._prevState = JSON.parse(JSON.stringify(S));
             localStorage.setItem('financeApp_localChange', Date.now()); 
             if (typeof window.updateSyncBadge === 'function') window.updateSyncBadge();
-            if (typeof window.triggerBackgroundUpload === 'function') window.triggerBackgroundUpload();
         }
 
         if (originalSave) originalSave.call(this, isUserAction);
@@ -99,14 +91,13 @@
         const token = S.settings.yandexToken;
         if (!token) { if (isManual && typeof toast === 'function') toast('Укажите токен в Безопасности'); return; }
 
-        const PROXY = 'https://functions.yandexcloud.net/d4ef6t7rvpthq7cihjtm';
         if (isManual && typeof toast === 'function') toast('⏳ Синхронизация...');
 
         const syncBtn = document.getElementById('syncBtn');
         if (syncBtn) syncBtn.style.pointerEvents = 'none'; 
 
         try {
-            const metaRes = await fetch(PROXY, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'yandex_meta', token: token, fileName: 'FinanceApp/sync/main-backup.json' }) });
+            const metaRes = await fetch(PROXY, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'yandex_meta', token: token, fileName: SYNC_FILE_PATH }) });
             
             if (metaRes.status === 404) {
                 await uploadToCloud(token);
@@ -116,7 +107,7 @@
 
             const metaData = await metaRes.json();
             
-            const downRes = await fetch(PROXY, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'yandex_download', token: token, fileName: 'FinanceApp/sync/main-backup.json' }) });
+            const downRes = await fetch(PROXY, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'yandex_download', token: token, fileName: SYNC_FILE_PATH }) });
             if (!downRes.ok) throw new Error('Ошибка скачивания');
             const cloudText = await downRes.text();
             let cloudData;
@@ -148,15 +139,13 @@
         const isLocalEmpty = (!S.accounts || S.accounts.length === 0) && (!S.transactions || S.transactions.length === 0);
         if (isLocalEmpty) throw new Error('Попытка загрузить пустую базу заблокирована');
 
-        const PROXY = 'https://functions.yandexcloud.net/d4ef6t7rvpthq7cihjtm';
-        
         const cloudS = JSON.parse(JSON.stringify(S));
         const localSettings = ['theme', 'badgeStyle', 'pinCode', 'yandexToken', 'tInvestToken', 'appTitle'];
         localSettings.forEach(k => delete cloudS.settings[k]);
 
         const res = await fetch(PROXY, { 
             method: 'POST', headers: { 'Content-Type': 'application/json' }, 
-            body: JSON.stringify({ action: 'yandex_upload', token: token, fileName: 'FinanceApp/sync/main-backup.json', fileContent: JSON.stringify(cloudS, null, 2) }) 
+            body: JSON.stringify({ action: 'yandex_upload', token: token, fileName: SYNC_FILE_PATH, fileContent: JSON.stringify(cloudS, null, 2) }) 
         });
         
         if (res.ok) {
@@ -227,72 +216,4 @@
         S.settings = { ...cloudData.settings, ...localVisualSettings };
         S.meta = { deletedIds: allDeleted, _updatedAt: Date.now() };
     }
-
-    function sendBeaconUpload() {
-        if (typeof S === 'undefined') return;
-        const token = S.settings.yandexToken;
-        if (!token) return;
-        
-        // Отправляем только если есть локальные изменения, которые еще не улетели
-        const lastSync = parseInt(localStorage.getItem('financeApp_lastSync') || '0');
-        const localChange = parseInt(localStorage.getItem('financeApp_localChange') || '0');
-        if (localChange <= lastSync) return;
-
-        const isLocalEmpty = (!S.accounts || S.accounts.length === 0) && (!S.transactions || S.transactions.length === 0);
-        if (isLocalEmpty) return; 
-
-        const cloudS = JSON.parse(JSON.stringify(S));
-        const localSettings = ['theme', 'badgeStyle', 'pinCode', 'yandexToken', 'tInvestToken', 'appTitle'];
-        localSettings.forEach(k => delete cloudS.settings[k]);
-
-        const payload = JSON.stringify({ action: 'yandex_upload', token: token, fileName: 'FinanceApp/sync/main-backup.json', fileContent: JSON.stringify(cloudS) });
-        const blob = new Blob([payload], { type: 'text/plain' });
-        
-        // sendBeacon не дает гарантий доставки, но это лучший способ для PWA при закрытии
-        navigator.sendBeacon('https://functions.yandexcloud.net/d4ef6t7rvpthq7cihjtm', blob);
-        
-        // Оптимистично обновляем lastSync, чтобы не спамить отправку при каждом сворачивании
-        localStorage.setItem('financeApp_lastSync', Date.now());
-    }
-
-    window.addEventListener('pagehide', sendBeaconUpload);
-    document.addEventListener('visibilitychange', () => { 
-        if (document.visibilityState === 'hidden') {
-            sendBeaconUpload();
-        }
-    });
-
-    let bgUploadTimeout;
-    window.triggerBackgroundUpload = function() {
-        clearTimeout(bgUploadTimeout);
-        bgUploadTimeout = setTimeout(async () => {
-            if (typeof S === 'undefined') return;
-            const token = S.settings.yandexToken;
-            if (!token) return;
-            
-            const isLocalEmpty = (!S.accounts || S.accounts.length === 0) && (!S.transactions || S.transactions.length === 0);
-            if (isLocalEmpty) return;
-            
-            // Тихо отправляем в облако (без уведомлений и спиннеров)
-            try {
-                const PROXY = 'https://functions.yandexcloud.net/d4ef6t7rvpthq7cihjtm';
-                const cloudS = JSON.parse(JSON.stringify(S));
-                const localSettings = ['theme', 'badgeStyle', 'pinCode', 'yandexToken', 'tInvestToken', 'appTitle'];
-                localSettings.forEach(k => delete cloudS.settings[k]);
-
-                const res = await fetch(PROXY, { 
-                    method: 'POST', headers: { 'Content-Type': 'application/json' }, 
-                    body: JSON.stringify({ action: 'yandex_upload', token: token, fileName: 'FinanceApp/sync/main-backup.json', fileContent: JSON.stringify(cloudS, null, 2) }) 
-                });
-                
-                if (res.ok) {
-                    localStorage.setItem('financeApp_lastSync', Date.now());
-                    localStorage.setItem('financeApp_localChange', Date.now());
-                    if (typeof window.updateSyncBadge === 'function') window.updateSyncBadge();
-                    console.log('✅ Фоновый авто-аплоад успешен');
-                }
-            } catch (e) {
-                console.warn('Фоновый авто-аплоад не удался (возможно нет сети):', e);
-            }
-        }, 1500); // Ждем 1.5 секунды после последнего изменения
-    }
+})();
