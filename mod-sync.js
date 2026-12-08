@@ -106,7 +106,7 @@
         if (syncBtn) syncBtn.style.pointerEvents = 'none'; 
 
         try {
-            const metaRes = await fetch(PROXY, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'yandex_meta', token: token }) });
+            const metaRes = await fetch(PROXY, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'yandex_meta', token: token, fileName: 'FinanceApp/sync/main-backup.json' }) });
             
             if (metaRes.status === 404) {
                 await uploadToCloud(token);
@@ -116,7 +116,7 @@
 
             const metaData = await metaRes.json();
             
-            const downRes = await fetch(PROXY, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'yandex_download', token: token }) });
+            const downRes = await fetch(PROXY, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'yandex_download', token: token, fileName: 'FinanceApp/sync/main-backup.json' }) });
             if (!downRes.ok) throw new Error('Ошибка скачивания');
             const cloudText = await downRes.text();
             let cloudData;
@@ -156,7 +156,7 @@
 
         const res = await fetch(PROXY, { 
             method: 'POST', headers: { 'Content-Type': 'application/json' }, 
-            body: JSON.stringify({ action: 'yandex_upload', token: token, fileContent: JSON.stringify(cloudS, null, 2) }) 
+            body: JSON.stringify({ action: 'yandex_upload', token: token, fileName: 'FinanceApp/sync/main-backup.json', fileContent: JSON.stringify(cloudS, null, 2) }) 
         });
         
         if (res.ok) {
@@ -245,7 +245,7 @@
         const localSettings = ['theme', 'badgeStyle', 'pinCode', 'yandexToken', 'tInvestToken', 'appTitle'];
         localSettings.forEach(k => delete cloudS.settings[k]);
 
-        const payload = JSON.stringify({ action: 'yandex_upload', token: token, fileContent: JSON.stringify(cloudS) });
+        const payload = JSON.stringify({ action: 'yandex_upload', token: token, fileName: 'FinanceApp/sync/main-backup.json', fileContent: JSON.stringify(cloudS) });
         const blob = new Blob([payload], { type: 'text/plain' });
         
         // sendBeacon не дает гарантий доставки, но это лучший способ для PWA при закрытии
@@ -282,7 +282,7 @@
 
                 const res = await fetch(PROXY, { 
                     method: 'POST', headers: { 'Content-Type': 'application/json' }, 
-                    body: JSON.stringify({ action: 'yandex_upload', token: token, fileContent: JSON.stringify(cloudS, null, 2) }) 
+                    body: JSON.stringify({ action: 'yandex_upload', token: token, fileName: 'FinanceApp/sync/main-backup.json', fileContent: JSON.stringify(cloudS, null, 2) }) 
                 });
                 
                 if (res.ok) {
@@ -295,5 +295,4 @@
                 console.warn('Фоновый авто-аплоад не удался (возможно нет сети):', e);
             }
         }, 1500); // Ждем 1.5 секунды после последнего изменения
-    };
-})();
+    }

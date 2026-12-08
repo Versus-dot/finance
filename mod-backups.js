@@ -31,7 +31,7 @@
         const timeStr = now.toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' });
         const timeForFile = now.toTimeString().slice(0, 5).replace(':', '-');
         const typePrefix = isManual ? 'man' : 'auto';
-        const fileName = `backup-${typePrefix}-${todayStr}_${timeForFile}.json`;
+        const fileName = `FinanceApp/${isManual ? 'manual' : 'auto'}/backup-${typePrefix}-${todayStr}_${timeForFile}.json`;
 
         const isEmpty = (!S.accounts || S.accounts.length === 0) && (!S.transactions || S.transactions.length === 0);
         if (isEmpty) { if (isManual) toast('Отправка пустых данных заблокирована'); return; }
@@ -188,4 +188,63 @@
             toast('❌ Ошибка восстановления');
         }
     };
+
+    // 6. Создание текстового файла-инструкции в облаке
+    window.createCloudReadme = async function() {
+        const token = S.settings.yandexToken;
+        if (!token) return;
+        
+        const readmeText = `
+========================================
+🏦 ФИНАНСОВОЕ ПРИЛОЖЕНИЕ - ОБЛАЧНОЕ ХРАНИЛИЩЕ
+========================================
+
+Эта папка создана автоматически для хранения ваших финансовых данных.
+
+📂 СТРУКТУРА ПАПОК:
+
+1. /sync/
+   Здесь лежит файл main-backup.json.
+   Это ваш ГЛАВНЫЙ файл. Именно с ним работает кнопка «Синхронизация» (зеленая круглая стрелочка вверху приложения).
+   Если вы вносите изменения, они сохраняются сюда. Не удаляйте этот файл, иначе приложение потеряет все ваши текущие данные.
+
+2. /auto/
+   Здесь лежат ежедневные автоматические точки восстановления (backup-auto-...).
+   Создаются один раз в день. Позволяют откатиться на состояние на утро.
+
+3. /manual/
+   Здесь лежат ваши ручные точки восстановления (backup-man-...).
+   Создаются, когда вы нажимаете «Создать точку сейчас» в меню приложения (лимит 3 в день).
+
+⚠️ ВАЖНО:
+- В корне вашего Яндекс.Диска остался старый файл finance-backup.json. Он больше не используется приложением (это архив). Можете удалить его вручную.
+- Если приложение перестало синхронизироваться, проверьте, на месте ли файл /sync/main-backup.json и не истек ли срок действия токена.
+        `.trim();
+
+        try {
+            const checkRes = await fetch(PROXY, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ action: 'yandex_meta', token: token, fileName: 'FinanceApp/README.txt' })
+            });
+            
+            if (checkRes.status === 404) {
+                await fetch(PROXY, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        action: 'yandex_upload',
+                        token: token,
+                        fileName: 'FinanceApp/README.txt',
+                        fileContent: readmeText
+                    })
+                });
+                console.log('✅ Инструкция README.txt загружена в облако');
+            }
+        } catch(e) {
+            console.warn('Не удалось создать README.txt в облаке', e);
+        }
+    };
+
+    setTimeout(() => { if (typeof window.createCloudReadme === 'function') window.createCloudReadme(); }, 3000);
 })();
