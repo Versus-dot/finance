@@ -24,18 +24,37 @@
 
         let filteredPoints = Object.values(dailyPointsMap).sort((a, b) => a.date.localeCompare(b.date));
 
+        let limit = 0;
         if (daysFilter === 'year') {
             filteredPoints = filteredPoints.filter(p => p.date.startsWith(currentYear));
+            const startOfYear = new Date(now.getFullYear(), 0, 1);
+            limit = Math.floor((now - startOfYear) / 86400000) + 1;
         } else {
-            const limit = parseInt(daysFilter);
+            limit = parseInt(daysFilter);
             filteredPoints = filteredPoints.slice(-limit);
         }
 
-        const labels = filteredPoints.map(p => {
+        const labels = [];
+        const data = [];
+        const pointDates = [];
+
+        // Добавляем пустые места слева для прижатия к правому краю
+        const paddingCount = limit - filteredPoints.length;
+        if (paddingCount > 0) {
+            for (let i = 0; i < paddingCount; i++) {
+                labels.push('');
+                data.push(null);
+                pointDates.push(null);
+            }
+        }
+
+        // Добавляем реальные данные
+        filteredPoints.forEach(p => {
             const [y, m, d] = p.date.split('-');
-            return `${d}.${m}`; 
+            labels.push(`${d}.${m}`);
+            data.push(p.balance !== undefined ? p.balance : 0);
+            pointDates.push(p.date);
         });
-        const data = filteredPoints.map(p => p.balance || 0);
 
         if (chartInstance) chartInstance.destroy();
 
@@ -49,8 +68,8 @@
                     backgroundColor: '#6366F1', // Синий цвет (не зависит от темы)
                     borderRadius: 4,
                     maxBarThickness: 40,
-                    barPercentage: 0.8,
-                    categoryPercentage: 0.9
+                    barPercentage: 0.95,
+                    categoryPercentage: 1.0
                 }]
             },
             options: {
@@ -62,8 +81,9 @@
                         callbacks: {
                             title: function(context) {
                                 const idx = context[0].dataIndex;
-                                const p = filteredPoints[idx];
-                                return new Date(p.date).toLocaleDateString('ru-RU', { day: 'numeric', month: 'long', year: 'numeric' });
+                                const pDate = pointDates[idx];
+                                if (!pDate) return '';
+                                return new Date(pDate).toLocaleDateString('ru-RU', { day: 'numeric', month: 'long', year: 'numeric' });
                             },
                             label: function(context) {
                                 return ' ' + new Intl.NumberFormat('ru-RU', { style: 'currency', currency: 'RUB', maximumFractionDigits: 0 }).format(context.raw);
