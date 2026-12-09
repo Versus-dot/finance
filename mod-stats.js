@@ -1383,6 +1383,20 @@
             });
         });
 
+        // Умная обрезка пустоты в начале каждого графика
+        datasets.forEach(ds => {
+            let startIndex = 0;
+            for (let i = 0; i < ds.data.length; i++) {
+                if (ds.data[i] !== null && ds.data[i] !== undefined && ds.data[i] !== 0) {
+                    startIndex = i;
+                    break;
+                }
+            }
+            if (startIndex > 0) {
+                ds.data = ds.data.slice(startIndex);
+            }
+        });
+
         reportChartInstance = new Chart(canvas.getContext('2d'), {
             type: 'bar',
             data: { labels, datasets },
