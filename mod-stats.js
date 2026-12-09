@@ -733,13 +733,11 @@
             const targetMonth = monthsArray[monthsArray.length - 1];
             total = getHistoricalValue(row, targetMonth);
         } else if (['capital', 'cushion', 'pds', 'stocks', 'savings', 'debt'].includes(row)) {
-            const startMonth = window._statsUI.startReportMonth || '2026-11';
-            if (monthsArray[0] < startMonth) return null;
             const targetMonth = monthsArray[monthsArray.length - 1];
             total = getHistoricalValue(row, targetMonth);
         }
         // Защита от "-0" из-за погрешностей вычислений
-        if (typeof total === 'number' && Math.abs(total) < 0.01) total = 0;
+        if (typeof total === 'number' && Math.abs(total) < 0.01) total = null;
         return total;
     }
 
