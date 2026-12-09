@@ -48,6 +48,7 @@
                     data: data,
                     backgroundColor: '#6366F1', // Синий цвет (не зависит от темы)
                     borderRadius: 4,
+                    maxBarThickness: 40,
                     barPercentage: 0.8,
                     categoryPercentage: 0.9
                 }]
@@ -116,9 +117,16 @@
                 </div>
             `;
 
-            const donutContainer = statsPage.querySelector('.fullwidth-widget');
-            if (donutContainer) donutContainer.insertAdjacentHTML('afterend', chartHtml);
-            else statsPage.insertAdjacentHTML('afterbegin', chartHtml);
+            // Ищем виджет «Итог за период», чтобы вставить график ПЕРЕД ним
+            const widgets = Array.from(statsPage.querySelectorAll('.fullwidth-widget'));
+            const targetWidget = widgets.find(w => w.textContent.includes('Итог за период'));
+            
+            if (targetWidget) {
+                targetWidget.insertAdjacentHTML('beforebegin', chartHtml);
+            } else {
+                // Если не нашли, вставляем в самое начало (под круговую)
+                statsPage.insertAdjacentHTML('afterbegin', chartHtml);
+            }
 
             window.renderCapitalChart(30);
         }, 100);
