@@ -57,13 +57,14 @@
             if (!res.ok) throw new Error('Ошибка облака');
 
             const totals = computeTotals();
+            const custom = window.getCustomCapital ? window.getCustomCapital() : { net: totals.totalCap };
             const newPoint = { 
                 date: todayStr, 
                 time: timeStr,
                 timestamp: now.getTime(),
                 type: isManual ? 'manual' : 'auto',
                 fileName: fileName, 
-                balance: totals.totalCap,
+                balance: custom.net,
                 debt: totals.debt 
             };
             
