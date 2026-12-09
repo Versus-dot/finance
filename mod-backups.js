@@ -71,7 +71,7 @@
 
             S.settings.backupPoints.sort((a, b) => b.timestamp - a.timestamp);
             if (S.settings.backupPoints.length > 7) {
-                S.settings.backupPoints = S.settings.backupPoints.slice(0, 7);
+                S.settings.backupPoints = S.settings.backupPoints.slice(0, 365);
             }
             
             save(false);

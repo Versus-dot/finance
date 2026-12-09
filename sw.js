@@ -1,4 +1,4 @@
-const CACHE = 'finance-v407';
+const CACHE = 'finance-v408';
 const ASSETS = [
   './',
   './index.html',
@@ -23,6 +23,7 @@ const ASSETS = [
   './mod-credit-cards.js',
   './mod-notifications.js',
   './mod-backups.js',
+  './mod-capital-graph.js',
   './mod-analytics-widget.js',
   './mod-drafts.js',
   './mod-goals-calc.js'
