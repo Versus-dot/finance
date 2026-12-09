@@ -13,7 +13,7 @@
         const now = new Date();
         const currentYear = now.getFullYear().toString();
         
-        let points = S.settings.backupPoints || [];
+        let points = (S.settings.backupPoints || []).filter(p => p.balance !== undefined && p.balance > 0);
         
         const dailyPointsMap = {};
         points.forEach(p => {
