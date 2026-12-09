@@ -1383,19 +1383,39 @@
             });
         });
 
-        // Умная обрезка пустоты в начале каждого графика
-        datasets.forEach(ds => {
-            let startIndex = 0;
-            for (let i = 0; i < ds.data.length; i++) {
-                if (ds.data[i] !== null && ds.data[i] !== undefined && ds.data[i] !== 0) {
-                    startIndex = i;
-                    break;
-                }
+        // Умная обрезка пустоты в начале и конце графика
+        let globalStartIndex = 0;
+        let globalEndIndex = labels.length - 1;
+        const now = new Date();
+        const nowYearShort = String(now.getFullYear()).slice(-2);
+        const nowMonthRu = new Date(now.getFullYear(), now.getMonth(), 1).toLocaleDateString('ru-RU', { month: 'short' }).replace('.', '');
+        const nowLabel = `${nowMonthRu} ${nowYearShort}`;
+
+        // Находим глобальный start: первое ненулевое значение в ЛЮБОМ датасете
+        for (let i = 0; i < labels.length; i++) {
+            const hasData = datasets.some(ds => ds.data[i] !== null && ds.data[i] !== undefined && ds.data[i] !== 0);
+            if (hasData) { globalStartIndex = i; break; }
+        }
+
+        // Находим глобальный end: текущий месяц или последнее значение с данными
+        for (let i = labels.length - 1; i >= 0; i--) {
+            if (labels[i] === nowLabel) {
+                globalEndIndex = i;
+                break;
             }
-            if (startIndex > 0) {
-                ds.data = ds.data.slice(startIndex);
+            // Или если есть данные в этом месяце — тоже конец
+            const hasData = datasets.some(ds => ds.data[i] !== null && ds.data[i] !== undefined && ds.data[i] !== 0);
+            if (hasData && i < labels.length - 1) {
+                globalEndIndex = i;
             }
-        });
+        }
+
+        if (globalStartIndex > 0 || globalEndIndex < labels.length - 1) {
+            labels = labels.slice(globalStartIndex, globalEndIndex + 1);
+            datasets.forEach(ds => {
+                ds.data = ds.data.slice(globalStartIndex, globalEndIndex + 1);
+            });
+        }
 
         reportChartInstance = new Chart(canvas.getContext('2d'), {
             type: 'bar',
