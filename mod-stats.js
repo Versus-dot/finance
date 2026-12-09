@@ -481,11 +481,12 @@
                     const txs = S.transactions.filter(t => t.accountId === a.id || t.toAccountId === a.id);
                     if (txs.length > 0) {
                         startDate = txs.map(t => t.date).sort()[0];
-                    } else if (a.initialBalance > 0 && a.type !== 'credit') {
-                        // Для кредиток initialBalance не считается — карта не существовала
+                    } else if (a.type === 'credit') {
+                        // Если это кредитка и нет операций, считаем, что она появилась только сегодня (не вычитаем долг в прошлом)
                         startDate = today();
                     } else if (a.initialBalance > 0) {
-                        startDate = '2000-01-01'; // Если есть баланс, но нет операций — считаем старым
+                        // Для остальных счетов с начальным балансом считаем старыми
+                        startDate = '2000-01-01';
                     } else {
                         startDate = today();
                     }
