@@ -124,7 +124,7 @@
                                 <span style="font-weight:600; font-size:14px;">${dateStr}${timeHtml}</span>
                                 <span style="font-size:10px; padding:2px 6px; border-radius:4px; background:${badgeBg}; color:${badgeColor}; font-weight:700;">${badgeText}</span>
                             </div>
-                            <div style="font-size:12px; color:var(--muted); margin-top:4px;">Баланс: ${fmt(p.balance)}${debtHtml}</div>
+                            <div style="font-size:12px; color:var(--muted); margin-top:4px;">Капитал: ${fmt(p.balance)}${debtHtml}</div>
                         </div>
                         <div style="display:flex; gap:6px;">
                             <button class="btn-icon" style="color:var(--red); background:rgba(239,68,68,0.1); padding:6px; border-radius:8px;" onclick="window.deleteBackupPoint('${p.fileName}')" title="Удалить точку">🗑</button>
