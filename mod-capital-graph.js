@@ -46,7 +46,7 @@
                 datasets: [{
                     label: 'Капитал',
                     data: data,
-                    backgroundColor: 'var(--accent)',
+                    backgroundColor: '#6366F1', // Синий цвет (не зависит от темы)
                     borderRadius: 4,
                     barPercentage: 0.8,
                     categoryPercentage: 0.9
