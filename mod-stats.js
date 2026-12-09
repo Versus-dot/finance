@@ -1312,9 +1312,9 @@
         }
 
         const periods = generateTablePeriods();
-        const labels = periods.map(p => p.label);
+        let labels = periods.map(p => p.label);
         
-        const datasets = [];
+        let datasets = [];
         let hasRub = false;
         let hasPct = false;
         const cushionShades = ['#059669', '#10B981', '#34D399', '#6EE7B7', '#A7F3D0'];
