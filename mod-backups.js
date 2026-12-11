@@ -56,8 +56,7 @@
 
             if (!res.ok) throw new Error('Ошибка облака');
 
-            const totals = computeTotals();
-            const custom = window.getCustomCapital ? window.getCustomCapital() : { net: totals.totalCap };
+            const custom = window.getCustomCapital();
             const newPoint = { 
                 date: todayStr, 
                 time: timeStr,
@@ -65,7 +64,7 @@
                 type: isManual ? 'manual' : 'auto',
                 fileName: fileName, 
                 balance: custom.net,
-                debt: totals.debt 
+                debt: custom.debt 
             };
             
             S.settings.backupPoints.push(newPoint);

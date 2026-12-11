@@ -1312,7 +1312,7 @@
         }
 
         const periods = generateTablePeriods();
-        const labels = periods.map(p => p.label);
+        let labels = periods.map(p => p.label);
         
         const datasets = [];
         let hasRub = false;
@@ -1382,6 +1382,28 @@
                 maxBarThickness: 30
             });
         });
+
+        // Обрезка пустых периодов: график начинается с первой реальной точки
+        // и заканчивается последней, без пустот слева и справа
+        const hasRealValue = (v) => v !== null && v !== undefined && v !== '' && !isNaN(v) && Number(v) !== 0;
+        let startIndex = -1;
+        let endIndex = -1;
+
+        datasets.forEach(ds => {
+            ds.data.forEach((v, i) => {
+                if (hasRealValue(v)) {
+                    if (startIndex === -1 || i < startIndex) startIndex = i;
+                    if (i > endIndex) endIndex = i;
+                }
+            });
+        });
+
+        if (startIndex !== -1 && endIndex !== -1 && (startIndex > 0 || endIndex < labels.length - 1)) {
+            labels = labels.slice(startIndex, endIndex + 1);
+            datasets.forEach(ds => {
+                ds.data = ds.data.slice(startIndex, endIndex + 1);
+            });
+        }
 
         reportChartInstance = new Chart(canvas.getContext('2d'), {
             type: 'bar',
