@@ -1,5 +1,5 @@
 // ==========================================
-// МОДУЛЬ СТАТИСТИКИ (mod-stats.js) v44
+// МОДУЛЬ СТАТИСТИКИ (mod-stats.js) v45
 // ==========================================
 (function() {
     console.log("✅ Модуль Статистики (mod-stats.js) v18 загружен");
@@ -49,15 +49,25 @@
     };
 
     window.deleteSnapshot = function(date) {
-        if (!confirm(`Удалить снимок за ${date}?\nОн будет пересчитан автоматически.`)) return;
+        if (!confirm('Удалить снимок капитала за ' + date + '?\n\nЭта точка исчезнет из истории и графика. Действие необратимо — восстановить можно только из резервной копии.')) return;
+
+        if (!S.meta) S.meta = { deletedIds: [] };
+        if (!S.meta.deletedSnapshotDates) S.meta.deletedSnapshotDates = [];
+
+        const isToday = (date === today());
+
+        if (!isToday && !S.meta.deletedSnapshotDates.includes(date)) {
+            S.meta.deletedSnapshotDates.push(date);
+        }
+
         S.snapshots = S.snapshots.filter(s => s.date !== date);
         if (typeof save === 'function') save();
-        
-        if (date === today()) {
+
+        if (isToday) {
             setTimeout(() => {
                 const c = window.getCustomCapital ? window.getCustomCapital() : { net: 0 };
-                S.snapshots.push({ 
-                    date: today(), 
+                S.snapshots.push({
+                    date: today(),
                     total: c.net,
                     breakdown: {
                         cushion: c.cushion,
@@ -70,11 +80,11 @@
                 });
                 if (typeof save === 'function') save();
                 if (typeof window.renderStats === 'function') window.renderStats();
-                toast('Снимок пересчитан');
+                toast('Снимок за сегодня пересчитан');
             }, 100);
         } else {
             window.renderStats();
-            toast('Снимок удален');
+            toast('Снимок удалён из истории');
         }
     };
 
@@ -905,21 +915,26 @@
 
         let snapHTML = '';
         if (S.snapshots && S.snapshots.length) {
-            const currentMonthStr = today().slice(0, 7);
-            snapHTML = `<table style="width:100%;font-size:13px;text-align:left;border-collapse:collapse;">
-                <tr style="border-bottom:1px solid var(--border)"><th>Дата</th><th>Капитал</th><th style="width:40px; text-align:center;">Действие</th></tr>
-                ${S.snapshots.slice(-6).reverse().map(s=>{
-                    const isCurrentMonth = s.date.startsWith(currentMonthStr);
-                    const actionHtml = isCurrentMonth 
-                        ? `<button class="btn-icon" style="color:var(--red); padding:2px;" onclick="window.deleteSnapshot('${s.date}')" title="Удалить снимок">🗑</button>`
-                        : `<span style="color:var(--muted); padding:2px; cursor:not-allowed;" title="Архивный снимок защищен">🔒</span>`;
-                    return `<tr style="border-bottom:1px solid var(--border)">
-                        <td style="padding:6px 0">${s.date}</td>
-                        <td>${fmt(s.total)}</td>
-                        <td style="text-align:center;">${actionHtml}</td>
-                    </tr>`;
-                }).join('')}
-            </table>`;
+            const sortedSnaps = [...S.snapshots].sort((a, b) => b.date.localeCompare(a.date));
+            snapHTML = `<div style="max-height:340px; overflow-y:auto; border:1px solid var(--border); border-radius:10px;">
+                <table style="width:100%;font-size:13px;text-align:left;border-collapse:collapse;">
+                    <thead>
+                        <tr style="position:sticky; top:0; background:var(--card); border-bottom:1px solid var(--border);">
+                            <th style="padding:6px 0;">Дата</th><th>Капитал</th><th style="width:44px; text-align:center;">Действие</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        ${sortedSnaps.map(s=>`
+                            <tr style="border-bottom:1px solid var(--border);">
+                                <td style="padding:6px 0;">${s.date}</td>
+                                <td>${fmt(s.total)}</td>
+                                <td style="text-align:center;">
+                                    <button class="btn-icon" style="color:var(--red); padding:2px;" onclick="window.deleteSnapshot('${s.date}')" title="Удалить снимок">🗑</button>
+                                </td>
+                            </tr>`).join('')}
+                    </tbody>
+                </table>
+            </div>`;
         } else {
             snapHTML = '<div class="empty">Нет снимков</div>';
         }
@@ -1260,7 +1275,7 @@
             <div class="card">
                 <div style="font-weight:700;margin-bottom:8px;cursor:pointer;display:flex;align-items:center;gap:8px;" onclick="window.toggleSnapshotsView()">
                     <span id="snapshotsArrow" style="font-size:14px;color:var(--text);">${window._statsUI.snapshotsOpen ? '▼' : '▶'}</span>
-                    <span>Отчёт (снимки)</span>
+                    <span>История капитала</span>
                 </div>
                 <div id="snapshotsContainer" style="display:${window._statsUI.snapshotsOpen ? 'block' : 'none'};">
                     ${snapHTML}

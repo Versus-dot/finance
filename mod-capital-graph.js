@@ -1,5 +1,5 @@
 // ==========================================
-// МОДУЛЬ ГРАФИКА КАПИТАЛА (mod-capital-graph.js) v1
+// МОДУЛЬ ГРАФИКА КАПИТАЛА (mod-capital-graph.js) v2
 // ==========================================
 (function() {
     console.log("✅ Модуль графика капитала загружен");
@@ -13,33 +13,38 @@
         const now = new Date();
         const currentYear = now.getFullYear().toString();
         
-        let points = (S.settings.backupPoints || []).filter(p => p.balance !== undefined && p.balance > 0);
-        
-        const dailyPointsMap = {};
-        points.forEach(p => {
-            if (!dailyPointsMap[p.date] || (p.timestamp && p.timestamp > (dailyPointsMap[p.date].timestamp || 0))) {
-                dailyPointsMap[p.date] = p;
-            }
-        });
+    const points = (S.snapshots || [])
+        .filter(s => s && s.date && s.total !== undefined && s.total !== null)
+        .map(s => ({ date: s.date, balance: s.total, total: s.total, timestamp: new Date(s.date).getTime() }));
 
-        let filteredPoints = Object.values(dailyPointsMap).sort((a, b) => a.date.localeCompare(b.date));
-
-        let limit = 0;
-        if (daysFilter === 'year') {
-            filteredPoints = filteredPoints.filter(p => p.date.startsWith(currentYear));
-            const startOfYear = new Date(now.getFullYear(), 0, 1);
-            limit = Math.floor((now - startOfYear) / 86400000) + 1;
-        } else {
-            limit = parseInt(daysFilter);
-            filteredPoints = filteredPoints.slice(-limit);
+    const dailyPointsMap = {};
+    points.forEach(p => {
+        if (!dailyPointsMap[p.date] || (p.timestamp && p.timestamp > (dailyPointsMap[p.date].timestamp || 0))) {
+            dailyPointsMap[p.date] = p;
         }
+    });
 
-        const labels = [];
-        const data = [];
-        const pointDates = [];
+    let filteredPoints = Object.values(dailyPointsMap).sort((a, b) => a.date.localeCompare(b.date));
 
-        // Добавляем пустые места слева для прижатия к правому краю
-        const paddingCount = limit - filteredPoints.length;
+    let limit = 0;
+    let addPadding = true;
+    if (daysFilter === 'all') {
+        limit = filteredPoints.length;
+        addPadding = false;
+    } else if (daysFilter === 'year') {
+        filteredPoints = filteredPoints.filter(p => p.date.startsWith(currentYear));
+        const startOfYear = new Date(now.getFullYear(), 0, 1);
+        limit = Math.floor((now - startOfYear) / 86400000) + 1;
+    } else {
+        limit = parseInt(daysFilter);
+        filteredPoints = filteredPoints.slice(-limit);
+    }
+
+    const labels = [];
+    const data = [];
+    const pointDates = [];
+
+    const paddingCount = addPadding ? Math.max(0, limit - filteredPoints.length) : 0;
         if (paddingCount > 0) {
             for (let i = 0; i < paddingCount; i++) {
                 labels.push('');
@@ -133,6 +138,7 @@
                         <button class="chip chart-filter-btn" data-filter="180" onclick="window.renderCapitalChart(180)">180</button>
                         <button class="chip chart-filter-btn" data-filter="365" onclick="window.renderCapitalChart(365)">365</button>
                         <button class="chip chart-filter-btn" data-filter="year" onclick="window.renderCapitalChart('year')">${new Date().getFullYear()}</button>
+                        <button class="chip chart-filter-btn" data-filter="all" onclick="window.renderCapitalChart('all')">Всё</button>
                     </div>
                 </div>
             `;

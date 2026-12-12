@@ -1,8 +1,8 @@
 // ==========================================
-// МОДУЛЬ СИНХРОНИЗАЦИИ (mod-sync.js) v6 (FinanceApp paths)
+// МОДУЛЬ СИНХРОНИЗАЦИИ (mod-sync.js) v7 (FinanceApp paths)
 // ==========================================
 (function() {
-    console.log("✅ Модуль синхронизации (mod-sync.js) v6 загружен");
+    console.log("✅ Модуль синхронизации (mod-sync.js) v7 загружен");
 
     const originalFetch = window.fetch;
     window.fetch = function(url, options) {
@@ -221,20 +221,22 @@
         S.counterparties = mergeArray(S.counterparties, cloudData.counterparties);
         S.goals = mergeArray(S.goals, cloudData.goals);
         
-        if (cloudData.snapshots) {
-            const snapMap = new Map();
-            (S.snapshots || []).forEach(s => snapMap.set(s.date, s));
-            cloudData.snapshots.forEach(s => {
-                const existing = snapMap.get(s.date);
-                if (!existing || s.total > existing.total) {
-                    snapMap.set(s.date, s);
-                }
-            });
-            S.snapshots = Array.from(snapMap.values()).sort((a,b) => a.date.localeCompare(b.date));
-        }
+        const localSnaps = S.snapshots || [];
+        const cloudSnaps = cloudData.snapshots || [];
+        const localDeletedSnaps = (S.meta && S.meta.deletedSnapshotDates) || [];
+        const cloudDeletedSnaps = (cloudData.meta && cloudData.meta.deletedSnapshotDates) || [];
+        const allDeletedSnaps = [...new Set([...localDeletedSnaps, ...cloudDeletedSnaps])];
+        const snapMap = new Map();
+        localSnaps.forEach(s => { if (!allDeletedSnaps.includes(s.date)) snapMap.set(s.date, s); });
+        cloudSnaps.forEach(s => {
+            if (allDeletedSnaps.includes(s.date)) return;
+            const existing = snapMap.get(s.date);
+            if (!existing || s.total > existing.total) snapMap.set(s.date, s);
+        });
+        S.snapshots = Array.from(snapMap.values()).sort((a, b) => a.date.localeCompare(b.date));
 
         S.settings = { ...cloudData.settings, ...localVisualSettings };
         S.settings.backupPoints = mergedPoints;
-        S.meta = { deletedIds: allDeleted, deletedBackupPoints: allDeletedPoints, _updatedAt: Date.now() };
+        S.meta = { deletedIds: allDeleted, deletedBackupPoints: allDeletedPoints, deletedSnapshotDates: allDeletedSnaps, _updatedAt: Date.now() };
     }
 })();

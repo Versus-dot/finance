@@ -1,5 +1,5 @@
 // ==========================================
-// МОДУЛЬ ТОЧЕК ВОССТАНОВЛЕНИЯ (mod-backups.js) v7
+// МОДУЛЬ ТОЧЕК ВОССТАНОВЛЕНИЯ (mod-backups.js) v8
 // ==========================================
 (function() {
     if (typeof S !== 'undefined') {
@@ -76,7 +76,7 @@
 
             S.settings.backupPoints.sort((a, b) => b.timestamp - a.timestamp);
             if (S.settings.backupPoints.length > 7) {
-                S.settings.backupPoints = S.settings.backupPoints.slice(0, 365);
+                S.settings.backupPoints = S.settings.backupPoints.slice(0, 7);
             }
             
             save(false);
