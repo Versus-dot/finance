@@ -1,8 +1,8 @@
 // ==========================================
-// МОДУЛЬ СИНХРОНИЗАЦИИ (mod-sync.js) v5 (FinanceApp paths)
+// МОДУЛЬ СИНХРОНИЗАЦИИ (mod-sync.js) v6 (FinanceApp paths)
 // ==========================================
 (function() {
-    console.log("✅ Модуль синхронизации (mod-sync.js) v5 загружен");
+    console.log("✅ Модуль синхронизации (mod-sync.js) v6 загружен");
 
     const originalFetch = window.fetch;
     window.fetch = function(url, options) {
@@ -172,6 +172,26 @@
         if (!cloudData.meta) cloudData.meta = { deletedIds: [] };
 
         const allDeleted = [...new Set([...S.meta.deletedIds, ...cloudData.meta.deletedIds])];
+
+        const localPoints = (S.settings && S.settings.backupPoints) || [];
+        const cloudPoints = (cloudData.settings && cloudData.settings.backupPoints) || [];
+        const localDeletedPoints = (S.meta && S.meta.deletedBackupPoints) || [];
+        const cloudDeletedPoints = (cloudData.meta && cloudData.meta.deletedBackupPoints) || [];
+        const allDeletedPoints = [...new Set([...localDeletedPoints, ...cloudDeletedPoints])];
+
+        const pointKey = p => p.fileName || (p.date + '|' + p.type + '|' + (p.timestamp || ''));
+        const pointsMap = new Map();
+        localPoints.forEach(p => {
+            if (allDeletedPoints.includes(p.fileName)) return;
+            pointsMap.set(pointKey(p), p);
+        });
+        cloudPoints.forEach(p => {
+            if (allDeletedPoints.includes(p.fileName)) return;
+            const k = pointKey(p);
+            const existing = pointsMap.get(k);
+            if (!existing || (p.timestamp || 0) > (existing.timestamp || 0)) pointsMap.set(k, p);
+        });
+        const mergedPoints = Array.from(pointsMap.values()).sort((a, b) => (b.timestamp || 0) - (a.timestamp || 0));
         
         const mergeArray = (localArr, cloudArr) => {
             if (!localArr) localArr = [];
@@ -214,6 +234,7 @@
         }
 
         S.settings = { ...cloudData.settings, ...localVisualSettings };
-        S.meta = { deletedIds: allDeleted, _updatedAt: Date.now() };
+        S.settings.backupPoints = mergedPoints;
+        S.meta = { deletedIds: allDeleted, deletedBackupPoints: allDeletedPoints, _updatedAt: Date.now() };
     }
 })();

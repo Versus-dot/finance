@@ -1,9 +1,11 @@
 // ==========================================
-// МОДУЛЬ ТОЧЕК ВОССТАНОВЛЕНИЯ (mod-backups.js) v6
+// МОДУЛЬ ТОЧЕК ВОССТАНОВЛЕНИЯ (mod-backups.js) v7
 // ==========================================
 (function() {
     if (typeof S !== 'undefined') {
         if (!S.settings.backupPoints) S.settings.backupPoints = [];
+        if (!S.meta) S.meta = { deletedIds: [] };
+        if (!S.meta.deletedBackupPoints) S.meta.deletedBackupPoints = [];
     }
 
     const PROXY = 'https://functions.yandexcloud.net/d4ef6t7rvpthq7cihjtm';
@@ -67,6 +69,9 @@
                 debt: custom.debt 
             };
             
+            if (!S.meta) S.meta = { deletedIds: [] };
+            if (!S.meta.deletedBackupPoints) S.meta.deletedBackupPoints = [];
+            S.meta.deletedBackupPoints = S.meta.deletedBackupPoints.filter(f => f !== fileName);
             S.settings.backupPoints.push(newPoint);
 
             S.settings.backupPoints.sort((a, b) => b.timestamp - a.timestamp);
@@ -140,6 +145,9 @@
     // 4. Логика удаления
     window.deleteBackupPoint = function(fileName) {
         if (!confirm('Удалить эту точку из списка восстановления?\n(Файл останется в облаке, но здесь его больше не будет)')) return;
+        if (!S.meta) S.meta = { deletedIds: [] };
+        if (!S.meta.deletedBackupPoints) S.meta.deletedBackupPoints = [];
+        if (!S.meta.deletedBackupPoints.includes(fileName)) S.meta.deletedBackupPoints.push(fileName);
         S.settings.backupPoints = S.settings.backupPoints.filter(p => p.fileName !== fileName);
         save(false);
         window.openRestorePointsModal();
@@ -148,6 +156,7 @@
 
     // 5. Логика восстановления
     window.restoreFromPoint = async function(fileName) {
+        const localDeletedPoints = (S.meta && S.meta.deletedBackupPoints) ? S.meta.deletedBackupPoints.slice() : [];
         if (!confirm('Вы уверены? Текущие данные будут заменены версией из этой точки.')) return;
         
         const token = S.settings.yandexToken;
@@ -179,6 +188,8 @@
             };
 
             S = Object.assign(defaultState(), data);
+            if (!S.meta) S.meta = { deletedIds: [] };
+            S.meta.deletedBackupPoints = localDeletedPoints;
             S.settings = { ...S.settings, ...localVisual };
 
             save(false);
