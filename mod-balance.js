@@ -2,7 +2,7 @@
 // МОДУЛЬ ДЕТАЛИЗАЦИИ БАЛАНСА И КРЕДИТОВ (mod-balance.js)
 // ==========================================
 (function() {
-    console.log("✅ Модуль детализации баланса и кредитов загружен (v122)");
+    console.log("✅ Модуль детализации баланса и кредитов загружен (v123)");
 
     // ФИКС: Убираем "-0", если сумма микроскопическая
     const originalComputeTotals = window.computeTotals;
@@ -35,6 +35,8 @@
                 vals[0].classList.add('total-val-clickable');
                 vals[0].title = "Нажмите для детализации активов";
                 vals[0].onclick = window.openTotalBalanceDetails;
+                const _totals = window.computeTotals ? window.computeTotals() : { totalCap: 0 };
+                vals[0].style.color = _totals.totalCap < 0 ? 'var(--muted)' : 'var(--green)';
                 vals[1].classList.add('total-val-clickable');
                 vals[1].title = "Нажмите для детализации долгов";
                 vals[1].onclick = window.openTotalDebtDetails;
@@ -65,7 +67,7 @@
                     }
                 }
             }
-            if (contribution > 0) displayAccs.push({ acc: a, val: contribution });
+            if (Math.abs(contribution) > 0.01) displayAccs.push({ acc: a, val: contribution });
         });
         
         displayAccs.sort((a, b) => b.val - a.val);
@@ -74,7 +76,7 @@
         displayAccs.forEach(item => {
             const acc = item.acc;
             const val = item.val;
-            const pct = total > 0 ? (val / total * 100).toFixed(1) : 0;
+            const pct = (val >= 0 && total > 0) ? (val / total * 100).toFixed(1) : null;
             const bank = S.banks.find(b => b.id === acc.bankId);
             const bankName = bank ? bank.name : 'Банк';
             let iconColor = 'var(--text)';
@@ -85,6 +87,8 @@
             else if (['deposit', 'savings'].includes(acc.type)) iconColor = '#00d2d3';
 
             const iconSvg = getSVG(acc.type);
+            const valColor = val >= 0 ? 'var(--green)' : 'var(--muted)';
+            const subText = pct !== null ? `${esc(bankName)} · ${pct}%` : `${esc(bankName)} · минус`;
             
             listHtml += `
                 <div style="display:flex; justify-content:space-between; align-items:center; padding:12px 0; border-bottom:1px solid var(--border);">
@@ -92,17 +96,17 @@
                         <div class="custom-svg-icon" style="color:${iconColor}; width:24px; height:24px;">${iconSvg}</div>
                         <div>
                             <div style="font-weight:600; font-size:14px;">${esc(acc.name)}</div>
-                            <div style="font-size:11px; color:var(--muted);">${esc(bankName)} · ${pct}%</div>
+                            <div style="font-size:11px; color:var(--muted);">${subText}</div>
                         </div>
                     </div>
-                    <div style="font-weight:700;">${fmt(val)}</div>
+                    <div style="font-weight:700; color:${valColor};">${fmt(val)}</div>
                 </div>`;
         });
 
         window.openModal(`
             <div class="modal-header"><h2>💰 Из чего состоит баланс</h2><button class="btn-icon" onclick="closeModal()">✕</button></div>
-            <div style="font-size: 24px; font-weight: 800; color: var(--accent); margin-bottom: 16px;">${fmt(total)}</div>
-            <div style="font-size: 12px; color: var(--muted); margin-bottom: 10px;">Показаны только те счета, которые сейчас реально увеличивают общий баланс.</div>
+            <div style="font-size: 24px; font-weight: 800; color: ${total >= 0 ? 'var(--green)' : 'var(--muted)'}; margin-bottom: 16px;">${fmt(total)}</div>
+            <div style="font-size: 12px; color: var(--muted); margin-bottom: 10px;">Счета, из которых складывается баланс. Плюс — зелёным, минус — серым.</div>
             <div style="max-height: 350px; overflow-y: auto;">${listHtml}</div>
             <button class="btn-secondary btn-block" style="margin-top: 16px;" onclick="closeModal()">Понятно</button>
         `);
