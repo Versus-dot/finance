@@ -1,5 +1,5 @@
 // ==========================================
-// МОДУЛЬ АНАЛИТИКИ И ДОЛГОВ (mod-analytics-widget.js) v16
+// МОДУЛЬ АНАЛИТИКИ И ДОЛГОВ (mod-analytics-widget.js) v17
 // ==========================================
 (function() {
     console.log("✅ Модуль виджетов низа главной (mod-analytics-widget.js) v15 загружен");
@@ -207,25 +207,9 @@
             }
             if (t.type === 'expense') exp += t.amount;
             if (t.type === 'transfer') {
-                const k = t.savingsKind || classifyTransfer(t.accountId, t.toAccountId);
-                if (k === 'savings') sav += t.amount;
-                // Прямая проверка типов счетов (как в mod-stats.js) — инвестиции независимо от savingsKind
-                const toAcc = getAcc(t.toAccountId);
-                const fromAcc = getAcc(t.accountId);
-                const investTypes = ['brokerage', 'iis', 'crypto_wallet', 'crypto_exchange', 'invest_kopilka'];
-                const isTargetTo = toAcc && investTypes.includes(toAcc.type) && !toAcc.isTransit && !toAcc.inCushion;
-                const isTargetFrom = fromAcc && investTypes.includes(fromAcc.type) && !fromAcc.isTransit && !fromAcc.inCushion;
-                if (isTargetTo && !isTargetFrom) {
-                    inv += t.amount;
-                } else if (isTargetFrom && !isTargetTo) {
-                    inv -= t.amount;
-                }
-                // Если один из счетов — подушка, считаем как накопление
-                if (toAcc && toAcc.inCushion && !isTargetFrom) {
-                    sav += t.amount;
-                } else if (fromAcc && fromAcc.inCushion && !isTargetTo) {
-                    sav -= t.amount;
-                }
+                const r = window.transferSavingsInvest(t);
+                sav += r.sav;
+                inv += r.invest;
             }
         });
         const totalSaved = sav + inv;
