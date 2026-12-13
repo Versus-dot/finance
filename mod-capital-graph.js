@@ -1,5 +1,5 @@
 // ==========================================
-// МОДУЛЬ ГРАФИКА КАПИТАЛА (mod-capital-graph.js) v3
+// МОДУЛЬ ГРАФИКА КАПИТАЛА (mod-capital-graph.js) v4
 // ==========================================
 (function() {
     console.log("✅ Модуль графика капитала загружен (v3)");
@@ -35,6 +35,17 @@
         } catch (e) {
             return Math.round(n).toLocaleString('ru-RU');
         }
+    }
+
+    function niceStep(range) {
+        const rough = range / 5;
+        const pow = Math.pow(10, Math.floor(Math.log10(rough)));
+        const frac = rough / pow;
+        let nice = 1;
+        if (frac > 1) nice = 2;
+        if (frac > 2) nice = 5;
+        if (frac > 5) nice = 10;
+        return nice * pow;
     }
 
     function bucketKey(dateStr, mode) {
@@ -135,15 +146,13 @@
 
         let minVal = Math.min.apply(null, data);
         let maxVal = Math.max.apply(null, data);
-        let yMin, yMax;
-        if (minVal === maxVal) {
-            yMin = Math.floor(minVal * 0.98);
-            yMax = Math.ceil(maxVal * 1.02);
-        } else {
-            const span = maxVal - minVal;
-            yMin = Math.floor(minVal - span * 0.08);
-            yMax = Math.ceil(maxVal + span * 0.08);
-        }
+        const span = maxVal - minVal;
+        const pad = (span === 0) ? Math.max(Math.abs(maxVal) * 0.02, 1) : span * 0.15;
+        let yMin = minVal - pad;
+        let yMax = maxVal + pad;
+        const step = niceStep(yMax - yMin);
+        yMin = Math.floor(yMin / step) * step;
+        yMax = Math.ceil(yMax / step) * step;
         if (!isFinite(yMin) || !isFinite(yMax) || yMax <= yMin) { yMin = Math.floor(minVal); yMax = Math.ceil(maxVal) + 1; }
 
         const narrow = (window.innerWidth || 0) < 600;
