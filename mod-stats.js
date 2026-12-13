@@ -1,5 +1,5 @@
 // ==========================================
-// МОДУЛЬ СТАТИСТИКИ (mod-stats.js) v45
+// МОДУЛЬ СТАТИСТИКИ (mod-stats.js) v46
 // ==========================================
 (function() {
     console.log("✅ Модуль Статистики (mod-stats.js) v18 загружен");
@@ -1232,7 +1232,7 @@
                             <div class="label">Инвестировано</div><div class="val pos">${fmt(m.invest || 0)}</div>${window.getTrendHtml(m.invest || 0, p.invest || 0, true)}
                         </div>
                         <div class="analytic-item" onclick="window.openStatsFCF()">
-                            <div class="label">Свободный поток</div><div class="val pos">${fmt(m.inc - m.exp)}</div>${window.getTrendHtml(m.inc - m.exp, p.inc - p.exp, true)}
+                            <div class="label">Свободный поток</div><div class="val ${(m.inc - m.exp) >= 0 ? 'pos' : 'neg'}">${fmt(m.inc - m.exp)}</div>${window.getTrendHtml(m.inc - m.exp, p.inc - p.exp, true)}
                         </div>
                         <div class="analytic-item" onclick="window.openAnalyticsInfo()">
                             <div class="label">Норма сбережений</div><div class="val">${formatPercent(m.rate)}</div>${window.getTrendHtml(m.rate, p.rate, true)}
