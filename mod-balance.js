@@ -2,7 +2,7 @@
 // МОДУЛЬ ДЕТАЛИЗАЦИИ БАЛАНСА И КРЕДИТОВ (mod-balance.js)
 // ==========================================
 (function() {
-    console.log("✅ Модуль детализации баланса и кредитов загружен (v123)");
+    console.log("✅ Модуль детализации баланса и кредитов загружен (v124)");
 
     // ФИКС: Убираем "-0", если сумма микроскопическая
     const originalComputeTotals = window.computeTotals;
@@ -54,7 +54,6 @@
             if (a.archived) return;
             const val = window.accValue(a);
             let contribution = a.type === 'credit' ? Math.max(0, val - (a.creditLimit || 0)) : val;
-            if (a.ignoreBalance || a.isTransit) contribution = 0;
             if (S.settings.hedgingEnabled && a.hedgeFor) {
                 const card = S.accounts.find(c => c.id === a.hedgeFor && c.type === 'credit' && !c.archived);
                 if (card) {
@@ -67,6 +66,7 @@
                     }
                 }
             }
+            if (a.ignoreBalance || a.isTransit) contribution = 0;
             if (Math.abs(contribution) > 0.01) displayAccs.push({ acc: a, val: contribution });
         });
         
