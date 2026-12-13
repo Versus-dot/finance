@@ -1,5 +1,5 @@
 // ==========================================
-// МОДУЛЬ СТАТИСТИКИ (mod-stats.js) v47
+// МОДУЛЬ СТАТИСТИКИ (mod-stats.js) v48
 // ==========================================
 (function() {
     console.log("✅ Модуль Статистики (mod-stats.js) v18 загружен");
@@ -232,9 +232,8 @@
         } else if (isTargetFrom && !isTargetTo) {
             invest -= t.amount;
         }
-        if (toAcc && toAcc.inCushion && !isTargetFrom) {
-            sav += t.amount;
-        } else if (fromAcc && fromAcc.inCushion && !isTargetTo) {
+        // from cushion → вывод из накоплений (перевод В подушку уже учтён classifyTransfer как 'savings')
+        if (fromAcc && fromAcc.inCushion && !isTargetTo) {
             sav -= t.amount;
         }
         return { sav: sav, invest: invest };
