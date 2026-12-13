@@ -1,8 +1,8 @@
 // ==========================================
-// МОДУЛЬ UI (Темы, Анимации, Меню) - mod-ui.js v204
+// МОДУЛЬ UI (Темы, Анимации, Меню) - mod-ui.js v205
 // ==========================================
 (function() {
-    console.log("✅ Модуль UI (mod-ui.js) загружен (v204)");
+    console.log("✅ Модуль UI (mod-ui.js) загружен (v205)");
 
     let lastBackPress = 0;
     let isMenuOpen = false;
@@ -487,7 +487,7 @@
                 title = 'Облако и Бэкапы';
                 items = `
                     <button class="menu-item-premium" onclick="window.syncSmart(true)"><div class="menu-icon-wrap">☁️</div>Сохранить в облако<span class="chevron">›</span></button>
-                    <button class="menu-item-premium" onclick="window.syncSmart(true)"><div class="menu-icon-wrap">⬇️</div>Восстановить из облака<span class="chevron">›</span></button>
+                    <button class="menu-item-premium" onclick="window.restoreFromCloud()"><div class="menu-icon-wrap">⬇️</div>Восстановить из облака<span class="chevron">›</span></button>
                     <button class="menu-item-premium" onclick="window.openRestorePointsModal()"><div class="menu-icon-wrap">⏪</div>Точки восстановления<span class="chevron">›</span></button>
                 `;
             } else if (type === 'local_files') {

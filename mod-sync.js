@@ -1,8 +1,8 @@
 // ==========================================
-// МОДУЛЬ СИНХРОНИЗАЦИИ (mod-sync.js) v7 (FinanceApp paths)
+// МОДУЛЬ СИНХРОНИЗАЦИИ (mod-sync.js) v8 (FinanceApp paths)
 // ==========================================
 (function() {
-    console.log("✅ Модуль синхронизации (mod-sync.js) v7 загружен");
+    console.log("✅ Модуль синхронизации (mod-sync.js) v8 загружен");
 
     const originalFetch = window.fetch;
     window.fetch = function(url, options) {
@@ -131,6 +131,63 @@
         } finally {
             if (syncBtn) syncBtn.style.pointerEvents = 'auto'; 
             if (typeof window.updateSyncBadge === 'function') window.updateSyncBadge();
+        }
+    };
+
+    window.restoreFromCloud = async function() {
+        if (typeof S === 'undefined') return;
+        const token = S.settings.yandexToken;
+        if (!token) { if (typeof toast === 'function') toast('❌ Укажите токен в Безопасности'); return; }
+
+        if (!confirm('Заменить текущие данные данными из облака?\n\nВсе локальные изменения будут потеряны. Настройки оформления, токен и список точек восстановления сохранятся.')) return;
+
+        if (typeof toast === 'function') toast('⏳ Загрузка из облака...');
+        try {
+            const res = await fetch(PROXY, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ action: 'yandex_download', token: token, fileName: SYNC_FILE_PATH })
+            });
+
+            if (res.status === 404) { if (typeof toast === 'function') toast('❌ В облаке нет данных'); return; }
+            if (!res.ok) throw new Error('Ошибка скачивания');
+
+            const text = await res.text();
+            let data;
+            try { data = JSON.parse(text); } catch (e) { throw new Error('Битый файл в облаке'); }
+
+            const localVisual = {
+                theme: S.settings.theme,
+                badgeStyle: S.settings.badgeStyle,
+                pinCode: S.settings.pinCode,
+                yandexToken: token,
+                tInvestToken: S.settings.tInvestToken,
+                appTitle: S.settings.appTitle,
+                backupPoints: S.settings.backupPoints
+            };
+            const localDeletedPoints = (S.meta && S.meta.deletedBackupPoints) ? S.meta.deletedBackupPoints.slice() : [];
+
+            S = Object.assign(defaultState(), data);
+            S.settings = { ...S.settings, ...localVisual };
+            if (!S.meta) S.meta = { deletedIds: [] };
+            if (!S.meta.deletedIds) S.meta.deletedIds = [];
+            if (!S.meta.deletedSnapshotDates) S.meta.deletedSnapshotDates = [];
+            S.meta.deletedBackupPoints = localDeletedPoints;
+
+            if (typeof save === 'function') save(false);
+            if (typeof applySettings === 'function') applySettings();
+            if (typeof renderAll === 'function') renderAll();
+            if (typeof closeModal === 'function') closeModal();
+
+            window._prevState = JSON.parse(JSON.stringify(S));
+            localStorage.setItem('financeApp_lastSync', Date.now());
+            localStorage.setItem('financeApp_localChange', Date.now());
+            if (typeof window.updateSyncBadge === 'function') window.updateSyncBadge();
+
+            if (typeof toast === 'function') toast('✅ Данные восстановлены из облака');
+        } catch (e) {
+            console.error('Restore from cloud error:', e);
+            if (typeof toast === 'function') toast('❌ Ошибка восстановления: ' + e.message);
         }
     };
 
