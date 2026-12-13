@@ -1,5 +1,5 @@
 // ==========================================
-// МОДУЛЬ СТАТИСТИКИ (mod-stats.js) v46
+// МОДУЛЬ СТАТИСТИКИ (mod-stats.js) v47
 // ==========================================
 (function() {
     console.log("✅ Модуль Статистики (mod-stats.js) v18 загружен");
@@ -217,6 +217,29 @@
         return { start, end };
     }
 
+    // Единый (широкий) расчёт: раскладывает перевод на «накопление» и «инвестиции»
+    window.transferSavingsInvest = function(t) {
+        let sav = 0, invest = 0;
+        const k = t.savingsKind || classifyTransfer(t.accountId, t.toAccountId);
+        if (k === 'savings') sav += t.amount;
+        const toAcc = getAcc(t.toAccountId);
+        const fromAcc = getAcc(t.accountId);
+        const investTypes = ['brokerage', 'iis', 'crypto_wallet', 'crypto_exchange', 'invest_kopilka'];
+        const isTargetTo = toAcc && investTypes.includes(toAcc.type) && !toAcc.isTransit && !toAcc.inCushion;
+        const isTargetFrom = fromAcc && investTypes.includes(fromAcc.type) && !fromAcc.isTransit && !fromAcc.inCushion;
+        if (isTargetTo && !isTargetFrom) {
+            invest += t.amount;
+        } else if (isTargetFrom && !isTargetTo) {
+            invest -= t.amount;
+        }
+        if (toAcc && toAcc.inCushion && !isTargetFrom) {
+            sav += t.amount;
+        } else if (fromAcc && fromAcc.inCushion && !isTargetTo) {
+            sav -= t.amount;
+        }
+        return { sav: sav, invest: invest };
+    };
+
     function calcStatsData(start, end) {
         let inc = 0, exp = 0, tax = 0, sav = 0, invest = 0, passive = 0, activeInc = 0;
         S.transactions.filter(t => {
@@ -235,25 +258,9 @@
                 if (c && (c.id === 'c_taxes' || c.name.toLowerCase().includes('налог'))) tax += t.amount;
             }
             if (t.type === 'transfer') {
-                const k = t.savingsKind || classifyTransfer(t.accountId, t.toAccountId);
-                if (k === 'savings') sav += t.amount;
-                // Прямая проверка типов счетов — работает независимо от savingsKind
-                const toAcc = getAcc(t.toAccountId);
-                const fromAcc = getAcc(t.accountId);
-                const investTypes = ['brokerage', 'iis', 'crypto_wallet', 'crypto_exchange', 'invest_kopilka'];
-                const isTargetTo = toAcc && investTypes.includes(toAcc.type) && !toAcc.isTransit && !toAcc.inCushion;
-                const isTargetFrom = fromAcc && investTypes.includes(fromAcc.type) && !fromAcc.isTransit && !fromAcc.inCushion;
-                if (isTargetTo && !isTargetFrom) {
-                    invest += t.amount;
-                } else if (isTargetFrom && !isTargetTo) {
-                    invest -= t.amount;
-                }
-                // Если один из счетов — подушка, считаем как накопление
-                if (toAcc && toAcc.inCushion && !isTargetFrom) {
-                    sav += t.amount;
-                } else if (fromAcc && fromAcc.inCushion && !isTargetTo) {
-                    sav -= t.amount;
-                }
+                const r = window.transferSavingsInvest(t);
+                sav += r.sav;
+                invest += r.invest;
             }
         });
         const totalSaved = sav + invest;
@@ -707,13 +714,15 @@
                 }
                 if (row === 'active' && t.type === 'income') { const c = getCat(t.categoryId); if (!c || !c.passive) total += t.amount; }
                 if (row === 'passive' && t.type === 'income') { const c = getCat(t.categoryId); if (c && c.passive) total += t.amount; }
-                if (row === 'saved' && t.type === 'transfer') { const k = t.savingsKind || classifyTransfer(t.accountId, t.toAccountId); if (k === 'savings') total += t.amount; }
+                if (row === 'saved' && t.type === 'transfer') { total += window.transferSavingsInvest(t).sav; }
             });
-        } else if (row === 'invest_total' || row.startsWith('inv_bank_') || row.startsWith('inv_acc_')) {
+        } else if (row === 'invest_total') {
+            S.transactions.filter(t => isDateMatch(t.date) && !t.ignoreInStats).forEach(t => {
+                if (t.type === 'transfer') total += window.transferSavingsInvest(t).invest;
+            });
+        } else if (row.startsWith('inv_bank_') || row.startsWith('inv_acc_')) {
             let targetAccIds = [];
-            if (row === 'invest_total') {
-                targetAccIds = S.accounts.filter(a => ['brokerage', 'iis', 'invest_kopilka'].includes(a.type) && !a.archived && !a.inCushion).map(a => a.id);
-            } else if (row.startsWith('inv_bank_')) {
+            if (row.startsWith('inv_bank_')) {
                 const bankId = row.replace('inv_bank_', '');
                 targetAccIds = S.accounts.filter(a => a.bankId === bankId && ['brokerage', 'iis', 'invest_kopilka'].includes(a.type) && !a.archived && !a.inCushion).map(a => a.id);
             } else if (row.startsWith('inv_acc_')) {
@@ -721,7 +730,6 @@
             }
 
             let inSum = 0, outSum = 0;
-            // ФИКС: Убрана проверка !t.ignoreInStats для инвестиций
             S.transactions.filter(t => isDateMatch(t.date)).forEach(t => {
                 if (t.type === 'transfer' && targetAccIds.includes(t.toAccountId)) inSum += t.amount;
                 if (t.type === 'transfer' && targetAccIds.includes(t.accountId)) outSum += t.amount;
