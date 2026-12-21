@@ -1,8 +1,8 @@
 // ==========================================
-// МОДУЛЬ UI (Темы, Анимации, Меню) - mod-ui.js v205
+// МОДУЛЬ UI (Темы, Анимации, Меню) - mod-ui.js v214
 // ==========================================
 (function() {
-    console.log("✅ Модуль UI (mod-ui.js) загружен (v205)");
+    console.log("✅ Модуль UI (mod-ui.js) загружен (v214)");
 
     let lastBackPress = 0;
     let isMenuOpen = false;
@@ -649,7 +649,7 @@
         });
         html += `</div>`;
         html += `<div style="display:flex; gap:8px; margin-top:12px;">
-    <button class="btn-secondary btn-block" onclick="window.openArchiveModal()">📦 Архив</button>
+    <button class="btn-secondary btn-block" onclick="window.openClosedAccountsModal()">🗂 Закрытые счета</button>
     <button class="btn-secondary btn-block" onclick="window.toggleHiddenAccounts()">
         ${S.ui.showHidden ? '🙈 Скрыть скрытые' : '👁‍🗨 Скрытые счета'}
     </button>

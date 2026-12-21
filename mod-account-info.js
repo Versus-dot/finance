@@ -1,8 +1,8 @@
 // ==========================================
-// МОДУЛЬ КОНТЕКСТА СЧЁТА В ВЫБОРЕ (mod-account-info.js) v2
+// МОДУЛЬ КОНТЕКСТА СЧЁТА В ВЫБОРЕ (mod-account-info.js) v3
 // ==========================================
 (function() {
-    console.log("✅ Модуль информации о счёте в списках выбора загружен (v2)");
+    console.log("✅ Модуль информации о счёте в списках выбора загружен (v3)");
 
     const styleEl = document.createElement('style');
     styleEl.innerHTML = `
@@ -142,7 +142,7 @@
         }
 
         if (archivedAccs.length > 0) {
-            optionsHtml += '<option value="archived">📦 Архивные счета</option>';
+            optionsHtml += '<option value="archived">🗂 Закрытые счета</option>';
         }
 
         select.innerHTML = optionsHtml;

@@ -1,8 +1,8 @@
 // ==========================================
-// МОДУЛЬ АНАЛИТИКИ И ДОЛГОВ (mod-analytics-widget.js) v17
+// МОДУЛЬ АНАЛИТИКИ И ДОЛГОВ (mod-analytics-widget.js) v20
 // ==========================================
 (function() {
-    console.log("✅ Модуль виджетов низа главной (mod-analytics-widget.js) v15 загружен");
+    console.log("✅ Модуль виджетов низа главной (mod-analytics-widget.js) v20 загружен");
 
     if (typeof S !== 'undefined' && S.ui) {
         if (S.ui.collapsedAnalytics === undefined) S.ui.collapsedAnalytics = true;
@@ -290,18 +290,12 @@
             const d = new Date(t.date).getTime();
             return d >= dates.start.getTime() && d <= dates.end.getTime() && t.type === 'transfer' && !t.ignoreInStats;
         });
-        const savings = transfers.filter(t => (t.savingsKind || classifyTransfer(t.accountId, t.toAccountId)) === 'savings');
-        const invest = transfers.filter(t => {
-            const k = t.savingsKind || classifyTransfer(t.accountId, t.toAccountId);
-            if (k !== 'investment') return false;
-            // Исключаем подушку и скрытые счета из инвестиций
-            const toAcc = getAcc(t.toAccountId);
-            const fromAcc = getAcc(t.accountId);
-            if (toAcc && toAcc.inCushion) return false;
-            if (fromAcc && fromAcc.inCushion) return false;
-            if (toAcc && toAcc.hidden && !S.ui.showHidden) return false;
-            if (fromAcc && fromAcc.hidden && !S.ui.showHidden) return false;
-            return true;
+        const savings = [];
+        const invest = [];
+        transfers.forEach(t => {
+            const r = window.transferSavingsInvest(t);
+            if (Math.abs(r.sav) > 0.004) savings.push({ t: t, delta: r.sav });
+            if (Math.abs(r.invest) > 0.004) invest.push({ t: t, delta: r.invest });
         });
         renderSavedModal(savings, invest);
     };
@@ -451,20 +445,34 @@
 
     function renderSavedModal(savings, invest) {
         let html = `<div class="modal-header"><h2>Отложено</h2><button class="btn-icon" onclick="closeModal()">✕</button></div><div style="max-height: 60vh; overflow-y: auto;">`;
-        if (savings.length > 0) {
-            html += `<div class="group-header" style="color: var(--green);">📈 Накопления</div>`;
-            savings.sort((a,b) => b.date.localeCompare(a.date)).forEach(t => {
-                const acc = getAcc(t.toAccountId);
-                html += `<div class="modal-list-item"><div><div style="font-weight:600;">${acc ? esc(acc.name) : 'Счет'}</div><div style="font-size:12px; color:var(--muted);">${t.date}</div></div><div style="font-weight:700; color:var(--green);">+${fmt(t.amount)}</div></div>`;
+
+        const renderGroup = (title, headingColor, items, isSavings) => {
+            if (items.length === 0) return '';
+            const total = items.reduce((sum, m) => sum + m.delta, 0);
+            let groupHtml = `<div class="group-header" style="display:flex; justify-content:space-between; align-items:baseline; gap:12px; color:${headingColor};">
+                <span>${title}</span>
+                <span style="color:${total < 0 ? 'var(--red)' : 'var(--green)'};">${fmt(total)}</span>
+            </div>`;
+            items.sort((a, b) => b.t.date.localeCompare(a.t.date));
+            items.forEach(m => {
+                const t = m.t;
+                const fromAcc = getAcc(t.accountId);
+                const toAcc = getAcc(t.toAccountId);
+                const positive = m.delta > 0;
+                const moveTitle = isSavings
+                    ? (positive ? 'Пополнение накоплений' : 'Снятие накоплений')
+                    : (positive ? 'Пополнение инвестиций' : 'Вывод из инвестиций');
+                const route = fromAcc && toAcc
+                    ? `${esc(fromAcc.name)} → ${esc(toAcc.name)}`
+                    : esc(fromAcc ? fromAcc.name : (toAcc ? toAcc.name : 'Счёт'));
+                const color = positive ? 'var(--green)' : 'var(--red)';
+                groupHtml += `<div class="modal-list-item"><div><div style="font-weight:600;">${moveTitle}</div><div style="font-size:12px; color:var(--muted);">${esc(t.date)} · ${route}${t.note ? ' · ' + esc(t.note) : ''}</div></div><div style="font-weight:700; color:${color};">${positive ? '+' : '−'}${fmt(Math.abs(m.delta))}</div></div>`;
             });
-        }
-        if (invest.length > 0) {
-            html += `<div class="group-header" style="color: var(--accent);">📈 Инвестиции</div>`;
-            invest.sort((a,b) => b.date.localeCompare(a.date)).forEach(t => {
-                const acc = getAcc(t.toAccountId);
-                html += `<div class="modal-list-item"><div><div style="font-weight:600;">${acc ? esc(acc.name) : 'Счет'}</div><div style="font-size:12px; color:var(--muted);">${t.date}</div></div><div style="font-weight:700; color:var(--accent);">+${fmt(t.amount)}</div></div>`;
-            });
-        }
+            return groupHtml;
+        };
+
+        html += renderGroup('📈 Накопления', 'var(--green)', savings, true);
+        html += renderGroup('📈 Инвестиции', 'var(--accent)', invest, false);
         if (savings.length === 0 && invest.length === 0) html += `<div class="empty">Нет данных</div>`;
         html += `</div>`;
         openModal(html);
@@ -584,9 +592,9 @@
                         </div>
                         <div class="analytic-item" onclick="window.openAnalyticsSaved()">
                             <div class="label">Общее отложенное</div>
-                            <div class="val pos">${hideV(m.totalSaved)}</div>
+                            <div class="val ${m.totalSaved < 0 ? 'neg' : 'pos'}">${hideV(m.totalSaved)}</div>
                             <div style="font-size:10px; color:var(--muted); margin-bottom:2px;">
-                                Инвест: ${hideV(m.inv)} | Накопл: ${hideV(m.sav)}
+                                Инвест: <span style="${!(isHideAn || S.ui.globalHideBalances) && m.inv < 0 ? 'color:var(--red);' : ''}">${hideV(m.inv)}</span> | Накопл: <span style="${!(isHideAn || S.ui.globalHideBalances) && m.sav < 0 ? 'color:var(--red);' : ''}">${hideV(m.sav)}</span>
                             </div>
                             ${getTrendHtml(m.totalSaved, p.totalSaved, true)}
                         </div>

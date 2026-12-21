@@ -1,8 +1,8 @@
 // ==========================================
-// МОДУЛЬ СТАТИСТИКИ (mod-stats.js) v48
+// МОДУЛЬ СТАТИСТИКИ (mod-stats.js) v68
 // ==========================================
 (function() {
-    console.log("✅ Модуль Статистики (mod-stats.js) v18 загружен");
+    console.log("✅ Модуль Статистики (mod-stats.js) v68 загружен");
 
     window._statsPeriod = window._statsPeriod || 'month';
     window._statsStart = window._statsStart || null;
@@ -151,9 +151,9 @@
         passive: 'Доходы без активного участия (купоны, дивиденды, проценты по вкладам, кэшбэк).',
         expense: 'Все траты денег со счетов за период.',
         taxes: 'Подмножество расходов, связанное с уплатой налогов (НДФЛ и т.д.).',
-        saved: 'Сумма переводов на накопительные счета и вклады за период.',
+        saved: 'Чистый поток в накопления за период: пополнения вкладов, накопительных, ПДС и подушки минус выводы из них. Переводы внутри накоплений не учитываются.',
         total_saved: 'Сумма отложенного в накопления и инвестированного за период.',
-        invest_total: 'Сумма переводов на брокерские счета и ИИС за период.',
+        invest_total: 'Чистый поток в инвестиции за период: пополнения минус выводы. Переводы внутри инвестиционных счетов не учитываются.',
         fcf: 'Доходы минус Расходы. Столько денег осталось у тебя в этом месяце до распределения по накопительным и инвестиционным счетам.',
         rate: 'Процент от активного дохода, который ты смог отложить и инвестировать. Формула: (Отложено + Инвестировано) / Активный доход * 100. Значение выше 100% означает, что ты инвестировал больше, чем заработал (использовал старые накопления).',
         capital: 'Чистая стоимость всех твоих активов (накопления + инвестиции + подушка) минус все долги.',
@@ -217,25 +217,53 @@
         return { start, end };
     }
 
-    // Единый (широкий) расчёт: раскладывает перевод на «накопление» и «инвестиции»
+    // Групповая классификация счёта для потоков «В накопления» и «Инвестировано».
+    // Внутри одной группы переводы не меняют итог; между группами — меняют обе.
+    function getAccountFlowGroup(acc) {
+        if (!acc || acc.isTransit) return 'ignore';
+        if (acc.inCushion) return 'savings';
+        if (acc.hedgeFor) return 'ignore';
+        if (['deposit', 'savings', 'pds'].includes(acc.type)) return 'savings';
+        if (['brokerage', 'iis', 'invest_kopilka', 'crypto_wallet', 'crypto_exchange'].includes(acc.type)) return 'investments';
+        return 'outside';
+    }
+
+    function isAccountActiveInMonth(acc, monthStr) {
+        return !acc.closedAt || monthStr < String(acc.closedAt).slice(0, 7);
+    }
+
+    // Единый (широкий) расчёт: чистый поток денег в накопления и инвестиции.
     window.transferSavingsInvest = function(t) {
-        let sav = 0, invest = 0;
-        const k = t.savingsKind || classifyTransfer(t.accountId, t.toAccountId);
-        if (k === 'savings') sav += t.amount;
-        const toAcc = getAcc(t.toAccountId);
+        const zero = { sav: 0, invest: 0 };
+        if (!t || t.type !== 'transfer') return zero;
+
+        const amount = Number(t.amount) || 0;
+        if (!amount) return zero;
+
+        // Явная классификация из формы операции имеет приоритет над автоопределением.
+        const manual = t.savingsKind || '';
+        if (manual === 'ignore') return zero;
+        if (manual === 'savings') return { sav: amount, invest: 0 };
+        if (manual === 'investment') return { sav: 0, invest: amount };
+        if (manual === 'withdraw') {
+            return getAccountFlowGroup(getAcc(t.accountId)) === 'investments'
+                ? { sav: 0, invest: -amount }
+                : { sav: -amount, invest: 0 };
+        }
+
         const fromAcc = getAcc(t.accountId);
-        const investTypes = ['brokerage', 'iis', 'crypto_wallet', 'crypto_exchange', 'invest_kopilka'];
-        const isTargetTo = toAcc && investTypes.includes(toAcc.type) && !toAcc.isTransit && !toAcc.inCushion;
-        const isTargetFrom = fromAcc && investTypes.includes(fromAcc.type) && !fromAcc.isTransit && !fromAcc.inCushion;
-        if (isTargetTo && !isTargetFrom) {
-            invest += t.amount;
-        } else if (isTargetFrom && !isTargetTo) {
-            invest -= t.amount;
-        }
-        // from cushion → вывод из накоплений (перевод В подушку уже учтён classifyTransfer как 'savings')
-        if (fromAcc && fromAcc.inCushion && !isTargetTo) {
-            sav -= t.amount;
-        }
+        const toAcc = getAcc(t.toAccountId);
+        if (!fromAcc || !toAcc) return zero;
+
+        const fromGroup = getAccountFlowGroup(fromAcc);
+        const toGroup = getAccountFlowGroup(toAcc);
+        if (fromGroup === 'ignore' || toGroup === 'ignore') return zero;
+
+        let sav = 0, invest = 0;
+        if (fromGroup === 'savings' && toGroup !== 'savings') sav -= amount;
+        if (toGroup === 'savings' && fromGroup !== 'savings') sav += amount;
+        if (fromGroup === 'investments' && toGroup !== 'investments') invest -= amount;
+        if (toGroup === 'investments' && fromGroup !== 'investments') invest += amount;
         return { sav: sav, invest: invest };
     };
 
@@ -347,7 +375,8 @@
         if (row.includes('_acc_')) {
             const accId = row.split('_acc_')[1];
             const acc = getAcc(accId);
-            if (!acc || acc.archived || acc.isTransit) return null;
+            if (!acc || acc.isTransit || (acc.archived && !acc.closedAt)) return null;
+            if (!isAccountActiveInMonth(acc, targetMonthStr)) return 0;
 
             // Проверяем portfolioHistory из Excel
             if (acc.portfolioHistory && acc.portfolioHistory[targetEnd] !== undefined) {
@@ -368,7 +397,7 @@
 
             if (targetEnd < startDate) return null;
 
-            if (targetMonthStr === today().slice(0, 7)) {
+            if (targetMonthStr === today().slice(0, 7) && !acc.closedAt) {
                 if (row.startsWith('debt_acc_')) {
                     const hedgeAccs = S.accounts.filter(h => h.hedgeFor === acc.id && !h.archived);
                     let hedgeAmount = 0;
@@ -395,7 +424,7 @@
             });
 
             if (row.startsWith('debt_acc_')) {
-                const hedgeAccs = S.accounts.filter(h => h.hedgeFor === acc.id && !h.archived && !h.isTransit);
+                const hedgeAccs = S.accounts.filter(h => h.hedgeFor === acc.id && !h.isTransit && (!h.archived || h.closedAt) && isAccountActiveInMonth(h, targetMonthStr));
                 let hedgeAmount = 0;
                 hedgeAccs.forEach(h => {
                     let hBal = h.initialBalance || 0;
@@ -433,8 +462,8 @@
         if (row === 'debt') {
             let histDebt = 0;
             let hasAnyDebt = false;
-            const creditAccs = S.accounts.filter(a => a.type === 'credit' && !a.archived && !a.isTransit);
-            const hedgeAccs = S.accounts.filter(a => a.hedgeFor && !a.archived && !a.isTransit);
+            const creditAccs = S.accounts.filter(a => a.type === 'credit' && !a.isTransit && (!a.archived || a.closedAt) && isAccountActiveInMonth(a, targetMonthStr));
+            const hedgeAccs = S.accounts.filter(a => a.hedgeFor && !a.isTransit && (!a.archived || a.closedAt) && isAccountActiveInMonth(a, targetMonthStr));
 
             // Считаем баланс всех хеджей на конец месяца
             const hedgeValues = {};
@@ -490,7 +519,7 @@
             let total = 0;
             let hasAny = false;
 
-            S.accounts.filter(a => !a.archived && !a.isTransit).forEach(a => {
+            S.accounts.filter(a => !a.isTransit && (!a.archived || a.closedAt) && isAccountActiveInMonth(a, targetMonthStr)).forEach(a => {
                 // 1. Проверяем дату появления счета
                 let startDate = a.openedAt;
                 if (!startDate) {
@@ -546,7 +575,7 @@
                 // 4. Вклад в капитал (для кредиток вычитаем долг с учетом хеджей)
                 if (a.type === 'credit') {
                     const cardDebt = Math.max(0, (a.creditLimit || 0) - bal);
-                    const hedgeAccs = S.accounts.filter(h => h.hedgeFor === a.id && !h.archived && !h.isTransit);
+                    const hedgeAccs = S.accounts.filter(h => h.hedgeFor === a.id && !h.isTransit && (!h.archived || h.closedAt) && isAccountActiveInMonth(h, targetMonthStr));
                     let hedgeAmount = 0;
                     hedgeAccs.forEach(h => {
                         if (h.portfolioHistory && h.portfolioHistory[targetEnd] !== undefined) {
@@ -579,13 +608,13 @@
         // Для групп (pds, stocks, savings, cushion) — прямой пересчет по каждому счету
         const rowAccounts = [];
         if (row === 'pds') {
-            S.accounts.filter(a => !a.archived && !a.isTransit && a.type === 'pds').forEach(a => rowAccounts.push(a));
+            S.accounts.filter(a => !a.isTransit && (!a.archived || a.closedAt) && isAccountActiveInMonth(a, targetMonthStr) && a.type === 'pds').forEach(a => rowAccounts.push(a));
         } else if (row === 'stocks') {
-            S.accounts.filter(a => !a.archived && !a.isTransit && ['brokerage','iis','invest_kopilka'].includes(a.type)).forEach(a => rowAccounts.push(a));
+            S.accounts.filter(a => !a.isTransit && (!a.archived || a.closedAt) && isAccountActiveInMonth(a, targetMonthStr) && ['brokerage','iis','invest_kopilka'].includes(a.type)).forEach(a => rowAccounts.push(a));
         } else if (row === 'savings') {
-            S.accounts.filter(a => !a.archived && !a.isTransit && !a.hedgeFor && ['deposit','savings','finu_wallet','debit','cash'].includes(a.type)).forEach(a => rowAccounts.push(a));
+            S.accounts.filter(a => !a.isTransit && (!a.archived || a.closedAt) && isAccountActiveInMonth(a, targetMonthStr) && !a.hedgeFor && ['deposit','savings','finu_wallet','debit','cash'].includes(a.type)).forEach(a => rowAccounts.push(a));
         } else if (row === 'cushion') {
-            S.accounts.filter(a => !a.archived && !a.isTransit && a.inCushion).forEach(a => rowAccounts.push(a));
+            S.accounts.filter(a => !a.isTransit && (!a.archived || a.closedAt) && isAccountActiveInMonth(a, targetMonthStr) && a.inCushion).forEach(a => rowAccounts.push(a));
         }
 
         if (rowAccounts.length === 0) return 0;
@@ -642,7 +671,7 @@
         // Для savings добавляем оверпэй кредиток и излишек хеджа
         if (row === 'savings') {
             // Оверпэй по кредитным картам
-            S.accounts.filter(a => a.type === 'credit' && !a.archived && !a.isTransit).forEach(a => {
+            S.accounts.filter(a => a.type === 'credit' && !a.isTransit && (!a.archived || a.closedAt) && isAccountActiveInMonth(a, targetMonthStr)).forEach(a => {
                 let bal = a.initialBalance || 0;
                 S.transactions.filter(t => t.date <= targetEnd && !t.ignoreInStats).forEach(t => {
                     if (t.type === 'income' && t.accountId === a.id) bal += t.amount;
@@ -659,8 +688,8 @@
 
             // Излишек хеджа
             if (S.settings.hedgingEnabled) {
-                const hedgeAccs = S.accounts.filter(a => a.hedgeFor && !a.archived && !a.isTransit);
-                const creditAccs = S.accounts.filter(a => a.type === 'credit' && !a.archived && !a.isTransit);
+                const hedgeAccs = S.accounts.filter(a => a.hedgeFor && !a.isTransit && (!a.archived || a.closedAt) && isAccountActiveInMonth(a, targetMonthStr));
+                const creditAccs = S.accounts.filter(a => a.type === 'credit' && !a.isTransit && (!a.archived || a.closedAt) && isAccountActiveInMonth(a, targetMonthStr));
 
                 const hedgeValues = {};
                 hedgeAccs.forEach(h => {
@@ -723,7 +752,7 @@
             let targetAccIds = [];
             if (row.startsWith('inv_bank_')) {
                 const bankId = row.replace('inv_bank_', '');
-                targetAccIds = S.accounts.filter(a => a.bankId === bankId && ['brokerage', 'iis', 'invest_kopilka'].includes(a.type) && !a.archived && !a.inCushion).map(a => a.id);
+                targetAccIds = S.accounts.filter(a => a.bankId === bankId && ['brokerage', 'iis', 'invest_kopilka'].includes(a.type) && (!a.archived || a.closedAt) && !a.inCushion).map(a => a.id);
             } else if (row.startsWith('inv_acc_')) {
                 targetAccIds = [row.replace('inv_acc_', '')];
             }
@@ -762,12 +791,59 @@
         return total;
     }
 
+    function renderStatsFlowList(type, moves) {
+        const isSavings = type === 'saved';
+        const total = moves.reduce((sum, m) => sum + m.delta, 0);
+        const sortedMoves = moves.slice().sort((a, b) => {
+            const byDate = String(b.t.date || '').localeCompare(String(a.t.date || ''));
+            return byDate || String(b.t.id || '').localeCompare(String(a.t.id || ''));
+        });
+
+        let html = `<div class="modal-header"><h2>${isSavings ? 'В накопления' : 'Инвестировано'}</h2><button class="btn-icon" onclick="closeModal()">✕</button></div>`;
+        html += `<div style="display:flex; justify-content:space-between; align-items:baseline; gap:12px; margin-bottom:12px;">
+            <div style="font-size:12px; color:var(--muted);">Все движения за период: ${sortedMoves.length}</div>
+            <div style="font-size:20px; font-weight:800; color:${total < 0 ? 'var(--red)' : 'var(--green)'};">${fmt(total)}</div>
+        </div>`;
+
+        if (sortedMoves.length === 0) {
+            html += `<div class="empty">Движений нет</div>`;
+        } else {
+            html += `<div style="max-height:60vh; overflow-y:auto;">`;
+            sortedMoves.forEach(m => {
+                const t = m.t;
+                const fromAcc = getAcc(t.accountId);
+                const toAcc = getAcc(t.toAccountId);
+                const positive = m.delta > 0;
+                const title = isSavings
+                    ? (positive ? 'Пополнение накоплений' : 'Снятие накоплений')
+                    : (positive ? 'Пополнение инвестиций' : 'Вывод из инвестиций');
+                const route = fromAcc && toAcc
+                    ? `${esc(fromAcc.name)} → ${esc(toAcc.name)}`
+                    : esc(fromAcc ? fromAcc.name : (toAcc ? toAcc.name : 'Счёт'));
+                const meta = `${esc(t.date)} · ${route}${t.note ? ' · ' + esc(t.note) : ''}`;
+                const color = positive ? 'var(--green)' : 'var(--red)';
+                html += `<div class="modal-list-item"><div><div style="font-weight:600;">${title}</div><div style="font-size:12px; color:var(--muted);">${meta}</div></div><div style="font-weight:700; color:${color};">${positive ? '+' : '−'}${fmt(Math.abs(m.delta))}</div></div>`;
+            });
+            html += `</div>`;
+        }
+        openModal(html);
+    }
+
     window.openStatsList = function(type) {
         const dates = getPeriodDates(window._statsPeriod);
         let list = S.transactions.filter(t => {
             const d = new Date(t.date).getTime();
             return d >= dates.start.getTime() && d <= dates.end.getTime() && !t.ignoreInStats;
         });
+
+        if (type === 'saved' || type === 'invest') {
+            const key = type === 'saved' ? 'sav' : 'invest';
+            const moves = list.filter(t => t.type === 'transfer')
+                .map(t => ({ t: t, delta: window.transferSavingsInvest(t)[key] }))
+                .filter(m => Math.abs(m.delta) > 0.004);
+            renderStatsFlowList(type, moves);
+            return;
+        }
 
         if (type === 'income') list = list.filter(t => t.type === 'income');
         else if (type === 'expense') list = list.filter(t => t.type === 'expense');
@@ -776,11 +852,6 @@
             const c = getCat(t.categoryId);
             return c && (c.id === 'c_taxes' || c.name.toLowerCase().includes('налог'));
         });
-        else if (type === 'saved') list = list.filter(t => t.type === 'transfer' && (t.savingsKind || classifyTransfer(t.accountId, t.toAccountId)) === 'savings');
-        else if (type === 'invest') {
-            const targetAccIds = S.accounts.filter(a => ['brokerage', 'iis', 'invest_kopilka'].includes(a.type) && !a.archived && !a.inCushion).map(a => a.id);
-            list = list.filter(t => t.type === 'transfer' && (targetAccIds.includes(t.toAccountId) || targetAccIds.includes(t.accountId)));
-        }
 
         list.sort((a,b) => b.amount - a.amount);
         const limit = 100;
@@ -811,31 +882,7 @@
                     amountStr = '-' + amountStr;
                     color = 'var(--red)';
                 } else if (t.type === 'transfer') {
-                    if (type === 'invest') {
-                        const targetAccIds = S.accounts.filter(a => ['brokerage', 'iis', 'invest_kopilka'].includes(a.type) && !a.archived).map(a => a.id);
-                        if (targetAccIds.includes(t.toAccountId)) {
-                            title = 'Пополнение инвестиций';
-                            amountStr = '+' + amountStr;
-                            color = 'var(--green)';
-                        } else {
-                            title = 'Вывод из инвестиций';
-                            amountStr = '-' + amountStr;
-                            color = 'var(--red)';
-                        }
-                    } else if (type === 'saved') {
-                        const isToSaved = classifyTransfer(t.accountId, t.toAccountId) === 'savings';
-                        if (isToSaved) {
-                            title = 'Пополнение накоплений';
-                            amountStr = '+' + amountStr;
-                            color = 'var(--green)';
-                        } else {
-                            title = 'Снятие накоплений';
-                            amountStr = '-' + amountStr;
-                            color = 'var(--red)';
-                        }
-                    } else {
-                        color = 'var(--muted)';
-                    }
+                    color = 'var(--muted)';
                 }
                 
                 html += `<div class="modal-list-item"><div><div style="font-weight:600;">${esc(title)}</div><div style="font-size:12px; color:var(--muted);">${meta}</div></div><div style="font-weight:700; color:${color};">${amountStr}</div></div>`;
@@ -956,7 +1003,7 @@
         const dynamicDebtRows = [];
 
         S.accounts.forEach(acc => {
-            if (acc.archived || acc.isTransit) return;
+            if ((acc.archived && !acc.closedAt) || acc.isTransit) return;
             if (acc.hidden && !S.ui.showHidden) return;
 
             if (acc.inCushion) {
@@ -1020,7 +1067,7 @@
 
         // Счета с inCushion: true также добавляем в накопления (даже если тип brokerage/iis)
         S.accounts.forEach(acc => {
-            if (acc.archived || acc.isTransit) return;
+            if ((acc.archived && !acc.closedAt) || acc.isTransit) return;
             if (acc.hidden && !S.ui.showHidden) return;
             if (acc.inCushion && !dynamicSavingsRows.some(r => r.key === 'savings_acc_' + acc.id)) {
                 const bank = getBank(acc.bankId);
@@ -1037,7 +1084,7 @@
         // ДИНАМИЧЕСКИЕ СТРОКИ ДЛЯ ИНВЕСТИЦИЙ
         const dynamicInvestmentRows = [];
         
-        const investAccounts = S.accounts.filter(a => ['brokerage', 'iis', 'invest_kopilka'].includes(a.type) && !a.archived && !a.isTransit && !a.inCushion && (!a.hidden || S.ui.showHidden));
+        const investAccounts = S.accounts.filter(a => ['brokerage', 'iis', 'invest_kopilka'].includes(a.type) && (!a.archived || a.closedAt) && !a.isTransit && !a.inCushion && (!a.hidden || S.ui.showHidden));
         const bankGroups = {};
         investAccounts.forEach(a => {
             if (!bankGroups[a.bankId]) bankGroups[a.bankId] = [];
@@ -1125,6 +1172,7 @@
             const isSelected = window._statsSelectedRows.includes(row.key);
             const bg = isSelected ? 'var(--bg2)' : (i % 2 === 0 ? 'var(--card)' : 'var(--card2)');
             const activeBar = isSelected ? `<div style="position:absolute; left:0; top:0; bottom:0; width:4px; background:${row.color};"></div>` : '';
+            const isSignedFlowRow = ['saved', 'invest_total', 'total_saved', 'fcf'].includes(row.key) || row.key.startsWith('inv_bank_') || row.key.startsWith('inv_acc_');
             
             const spoilerGroups = ['cushion', 'pds', 'stocks', 'savings', 'debt'];
             let groupArrow = '';
@@ -1165,7 +1213,8 @@
                     }
                 }
 
-                tableHtml += `<td style="padding:10px; min-width: 90px; white-space: nowrap;">${display}</td>`;
+                const negativeStyle = isSignedFlowRow && typeof val === 'number' && val < 0 ? 'color:var(--red);' : '';
+                tableHtml += `<td style="padding:10px; min-width: 90px; white-space: nowrap; ${negativeStyle}">${display}</td>`;
             });
 
             // Calculate Total
@@ -1207,7 +1256,8 @@
                 }
             }
 
-            tableHtml += `<td style="position:sticky; right:0; background:${bg}; z-index:2; padding:10px; font-weight:700; border-left:1px solid var(--border); min-width: 110px; text-align:right; white-space: nowrap;">${displayTotal}</td>`;
+            const negativeTotalStyle = isSignedFlowRow && typeof totalVal === 'number' && totalVal < 0 ? 'color:var(--red);' : '';
+            tableHtml += `<td style="position:sticky; right:0; background:${bg}; z-index:2; padding:10px; font-weight:700; border-left:1px solid var(--border); min-width: 110px; text-align:right; white-space: nowrap; ${negativeTotalStyle}">${displayTotal}</td>`;
             tableHtml += `</tr>`;
         });
         tableHtml += `</tbody></table></div>`;
@@ -1233,10 +1283,10 @@
                             <div class="label">Расходы</div><div class="val neg">${fmt(m.exp)}</div>${window.getTrendHtml(m.exp, p.exp, false)}
                         </div>
                         <div class="analytic-item" onclick="window.openStatsList('saved')">
-                            <div class="label">В накопления</div><div class="val pos">${fmt(m.sav)}</div>${window.getTrendHtml(m.sav, p.sav, true)}
+                            <div class="label">В накопления</div><div class="val ${m.sav < 0 ? 'neg' : 'pos'}">${fmt(m.sav)}</div>${window.getTrendHtml(m.sav, p.sav, true)}
                         </div>
                         <div class="analytic-item" onclick="window.openStatsList('invest')">
-                            <div class="label">Инвестировано</div><div class="val pos">${fmt(m.invest || 0)}</div>${window.getTrendHtml(m.invest || 0, p.invest || 0, true)}
+                            <div class="label">Инвестировано</div><div class="val ${(m.invest || 0) < 0 ? 'neg' : 'pos'}">${fmt(m.invest || 0)}</div>${window.getTrendHtml(m.invest || 0, p.invest || 0, true)}
                         </div>
                         <div class="analytic-item" onclick="window.openStatsFCF()">
                             <div class="label">Свободный поток</div><div class="val ${(m.inc - m.exp) >= 0 ? 'pos' : 'neg'}">${fmt(m.inc - m.exp)}</div>${window.getTrendHtml(m.inc - m.exp, p.inc - p.exp, true)}
