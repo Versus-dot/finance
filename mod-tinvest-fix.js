@@ -1,8 +1,23 @@
 // ==========================================
-// ФИКС Т-ИНВЕСТА И СТАТИСТИКИ (mod-tinvest-fix.js) v17
+// ФИКС Т-ИНВЕСТА И СТАТИСТИКИ (mod-tinvest-fix.js) v18
 // ==========================================
 (function() {
-    console.log("✅ Модуль фиксов Т-Инвеста (mod-tinvest-fix.js) v16 загружен");
+    console.log("✅ Модуль фиксов Т-Инвеста (mod-tinvest-fix.js) v18 загружен");
+
+    const styleEl = document.createElement('style');
+    styleEl.textContent = `
+        #tinvestSyncBtn:disabled { opacity: 0.55; cursor: wait; }
+        #tinvestSyncBtn.is-syncing svg { animation: tinvestHeaderPulse 0.8s ease-in-out infinite alternate; }
+        @keyframes tinvestHeaderPulse { from { opacity: 1; } to { opacity: 0.55; } }
+    `;
+    document.head.appendChild(styleEl);
+
+    function updateTInvestHeaderButton() {
+        const btn = document.getElementById('tinvestSyncBtn');
+        if (!btn) return;
+        const connected = !!(S.settings.tInvestToken || '').trim();
+        btn.style.display = connected ? 'flex' : 'none';
+    }
 
     const qv = (val) => {
         if (!val) return 0;
@@ -289,5 +304,41 @@
             toast('Дубликаты не найдены');
         }
     };
+
+    let tInvestHeaderSyncing = false;
+    window.syncTInvestFromHeader = async function() {
+        if (tInvestHeaderSyncing) return;
+        if (typeof window.syncTInvest !== 'function') return;
+
+        const btn = document.getElementById('tinvestSyncBtn');
+        tInvestHeaderSyncing = true;
+        if (btn) {
+            btn.disabled = true;
+            btn.classList.add('is-syncing');
+        }
+        try {
+            await window.syncTInvest(false);
+        } catch (e) {
+            console.error('Ошибка синхронизации Т-Инвест из шапки:', e);
+        } finally {
+            tInvestHeaderSyncing = false;
+            if (btn) {
+                btn.disabled = false;
+                btn.classList.remove('is-syncing');
+            }
+            updateTInvestHeaderButton();
+        }
+    };
+
+    const prevSaveSecuritySettings = window.saveSecuritySettings;
+    if (typeof prevSaveSecuritySettings === 'function') {
+        window.saveSecuritySettings = function() {
+            const result = prevSaveSecuritySettings.apply(this, arguments);
+            updateTInvestHeaderButton();
+            return result;
+        };
+    }
+
+    updateTInvestHeaderButton();
 
 })();
