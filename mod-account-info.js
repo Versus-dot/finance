@@ -1,8 +1,8 @@
 // ==========================================
-// МОДУЛЬ КОНТЕКСТА СЧЁТА В ВЫБОРЕ (mod-account-info.js) v1
+// МОДУЛЬ КОНТЕКСТА СЧЁТА В ВЫБОРЕ (mod-account-info.js) v2
 // ==========================================
 (function() {
-    console.log("✅ Модуль информации о счёте в списках выбора загружен (v1)");
+    console.log("✅ Модуль информации о счёте в списках выбора загружен (v2)");
 
     const styleEl = document.createElement('style');
     styleEl.innerHTML = `
@@ -61,15 +61,22 @@
         return `<span class="acc-ctx-label"><span class="acc-ctx-name">${esc(acc.name)}</span><span class="acc-ctx-meta">${getAccountMetaHtml(acc)}</span></span>`;
     }
 
-    function getAccountOptionText(acc) {
-        const bankName = getAccountBankPath(acc);
+    function getAccountBalanceText(acc) {
         const valNum = window.accValue(acc);
-        const val = fmtPlain(valNum);
         if (acc.type === 'credit') {
             const debt = Math.max(0, (acc.creditLimit || 0) - valNum);
-            return `${bankName} · ${acc.name} — доступно ${val}, долг ${fmtPlain(debt)}`;
+            return `доступно ${fmtPlain(valNum)}, долг ${fmtPlain(debt)}`;
         }
-        return `${bankName} · ${acc.name} — баланс ${val}`;
+        return `баланс ${fmtPlain(valNum)}`;
+    }
+
+    function getAccountOptionText(acc) {
+        return `${getAccountBankPath(acc)} · ${acc.name} — ${getAccountBalanceText(acc)}`;
+    }
+
+    function getGroupedOptionText(acc, subBank) {
+        const prefix = subBank ? `↳ ${subBank.name}: ` : '';
+        return `${prefix}${acc.name} — ${getAccountBalanceText(acc)}`;
     }
     window.getAccountOptionText = getAccountOptionText;
 
@@ -97,12 +104,43 @@
         if (!select || typeof S === 'undefined' || !S.accounts) return;
 
         const current = window.txAccFilter || 'all';
-        const activeAccs = S.accounts.filter(a => !a.archived);
+        const activeAccs = filterAccountsForDisplay(S.accounts.filter(a => !a.archived));
         const archivedAccs = S.accounts.filter(a => a.archived);
         let optionsHtml = '<option value="all">🏦 Все счета</option>';
-        activeAccs.forEach(a => {
-            optionsHtml += `<option value="${esc(a.id)}">${esc(getAccountOptionText(a))}</option>`;
+        const groupedIds = new Set();
+        const topBanks = filterBanksForDisplay(S.banks.filter(b => !b.parentId));
+
+        topBanks.forEach(bank => {
+            const directAccs = activeAccs.filter(a => a.bankId === bank.id);
+            const subBanks = filterBanksForDisplay(S.banks.filter(sb => sb.parentId === bank.id));
+            let groupHtml = '';
+
+            subBanks.forEach(subBank => {
+                activeAccs.filter(a => a.bankId === subBank.id).forEach(a => {
+                    groupedIds.add(a.id);
+                    groupHtml += `<option value="${esc(a.id)}">${esc(getGroupedOptionText(a, subBank))}</option>`;
+                });
+            });
+
+            directAccs.forEach(a => {
+                groupedIds.add(a.id);
+                groupHtml += `<option value="${esc(a.id)}">${esc(getGroupedOptionText(a, null))}</option>`;
+            });
+
+            if (groupHtml) {
+                optionsHtml += `<optgroup label="${esc(bank.name)}">${groupHtml}</optgroup>`;
+            }
         });
+
+        const ungroupedAccs = activeAccs.filter(a => !groupedIds.has(a.id));
+        if (ungroupedAccs.length > 0) {
+            let ungroupedHtml = '';
+            ungroupedAccs.forEach(a => {
+                ungroupedHtml += `<option value="${esc(a.id)}">${esc(getGroupedOptionText(a, null))}</option>`;
+            });
+            optionsHtml += `<optgroup label="Банк не указан">${ungroupedHtml}</optgroup>`;
+        }
+
         if (archivedAccs.length > 0) {
             optionsHtml += '<option value="archived">📦 Архивные счета</option>';
         }
