@@ -2,7 +2,13 @@
 // МОДУЛЬ ДЕТАЛИЗАЦИИ БАЛАНСА И КРЕДИТОВ (mod-balance.js)
 // ==========================================
 (function() {
-    console.log("✅ Модуль детализации баланса и кредитов загружен (v124)");
+    console.log("✅ Модуль детализации баланса и кредитов загружен (v267)");
+
+    if (typeof S !== 'undefined') {
+        if (!S.ui) S.ui = {};
+        if (S.ui.hideBalanceCard === undefined) S.ui.hideBalanceCard = false;
+        if (S.ui.hideCreditsCard === undefined) S.ui.hideCreditsCard = false;
+    }
 
     // ФИКС: Убираем "-0", если сумма микроскопическая
     const originalComputeTotals = window.computeTotals;
@@ -19,29 +25,139 @@
 
     const styleEl = document.createElement('style');
     styleEl.innerHTML = `
-        .total-val-clickable { cursor: pointer; transition: opacity 0.2s; }
-        .total-val-clickable:hover { opacity: 0.8; }
-        .total-val-clickable::after { content: ' 🔍'; font-size: 14px; vertical-align: middle; opacity: 0.5; margin-left: 4px; }
+        .total-cards {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+            margin-bottom: 16px;
+        }
+        .total-card {
+            background: linear-gradient(135deg, rgba(20, 184, 166, 0.06), rgba(26, 32, 44, 0.5));
+            border: 1px solid rgba(20, 184, 166, 0.18);
+            border-radius: 20px;
+            padding: 16px;
+            cursor: pointer;
+            transition: transform 0.1s;
+            position: relative;
+            overflow: hidden;
+        }
+        .total-card:active { transform: scale(0.99); }
+        .total-card--credits {
+            background: linear-gradient(135deg, rgba(239, 68, 68, 0.055), rgba(26, 32, 44, 0.5));
+            border-color: rgba(239, 68, 68, 0.18);
+        }
+        .total-card-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 6px;
+        }
+        .total-card-title {
+            font-size: 13px;
+            font-weight: 600;
+            color: var(--text);
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            opacity: 0.9;
+        }
+        .total-card-eye-btn {
+            background: transparent;
+            border: none;
+            border-radius: 8px;
+            width: 32px;
+            height: 32px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            color: var(--muted);
+            transition: background 0.2s, color 0.2s;
+            padding: 0;
+        }
+        .total-card-eye-btn:hover { background: rgba(255,255,255,0.1); color: var(--text); }
+        .total-card-eye-btn svg { width: 20px; height: 20px; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+        .total-card-amount { margin-top: 0; margin-bottom: 0; }
+        .total-card-mini {
+            background: var(--card);
+            border: 1px solid var(--border);
+            border-radius: 16px;
+            padding: 12px 16px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            font-size: 13px;
+            font-weight: 600;
+            color: var(--muted);
+            cursor: pointer;
+            box-shadow: 0 4px 6px -1px rgba(0,0,0,0.05);
+        }
+        .total-card-mini > span:last-child {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            color: var(--accent);
+        }
+        .total-card-mini svg { width: 16px; height: 16px; stroke: currentColor; fill: none; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+        :root[data-theme="light"] .total-card {
+            background: linear-gradient(135deg, rgba(13, 148, 136, 0.06), rgba(255, 255, 255, 0.65));
+            border-color: rgba(13, 148, 136, 0.2);
+        }
+        :root[data-theme="light"] .total-card--credits {
+            background: linear-gradient(135deg, rgba(220, 38, 38, 0.05), rgba(255, 255, 255, 0.65));
+            border-color: rgba(220, 38, 38, 0.18);
+        }
+        :root[data-theme="light"] .total-card-mini { box-shadow: 0 4px 12px rgba(15,23,42,0.05); }
     `;
     document.head.appendChild(styleEl);
+
+    const eyeOpen = `<svg viewBox="0 0 24 24"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>`;
+    const eyeClosed = `<svg viewBox="0 0 24 24"><path d="M9.88 9.88a3 3 0 1 0 4.24 4.24"/><path d="M10.73 5.08A10.43 10.43 0 0 1 12 5c7 0 10 7 10 7a13.16 13.16 0 0 1-1.67 2.68"/><path d="M6.61 6.61A13.526 13.526 0 0 0 2 12s3 7 10 7a9.74 9.74 0 0 0 5.39-1.61"/><line x1="2" y1="2" x2="22" y2="22"/></svg>`;
 
     const prevRenderDashboard = window.renderDashboard;
     window.renderDashboard = function() {
         if (prevRenderDashboard) prevRenderDashboard();
         const totalBar = document.querySelector('.total-bar');
-        if (totalBar) {
-            const vals = totalBar.querySelectorAll('.total-val');
-            if (vals.length >= 2) {
-                vals[0].classList.add('total-val-clickable');
-                vals[0].title = "Нажмите для детализации активов";
-                vals[0].onclick = window.openTotalBalanceDetails;
-                const _totals = window.computeTotals ? window.computeTotals() : { totalCap: 0 };
-                vals[0].style.color = _totals.totalCap < 0 ? 'var(--muted)' : 'var(--green)';
-                vals[1].classList.add('total-val-clickable');
-                vals[1].title = "Нажмите для детализации долгов";
-                vals[1].onclick = window.openTotalDebtDetails;
-            }
-        }
+        if (!totalBar) return;
+
+        if (typeof S !== 'undefined' && !S.ui) S.ui = {};
+        const totals = window.computeTotals ? window.computeTotals() : { totalCap: 0, debt: 0 };
+        const hideBalance = typeof S !== 'undefined' && S.ui && S.ui.hideBalanceCard === true;
+        const hideCredits = typeof S !== 'undefined' && S.ui && S.ui.hideCreditsCard === true;
+
+        const balanceHtml = hideBalance
+            ? `<div class="total-card-mini" onclick="window.toggleTotalCardVisibility('balance')" title="Показать баланс"><span>Баланс (скрыт)</span><span>${eyeOpen} Показать</span></div>`
+            : `<div class="total-card total-card--balance" onclick="window.openTotalBalanceDetails()" title="Нажмите для детализации активов">
+                    <div class="total-card-header">
+                        <div class="total-card-title">Баланс</div>
+                        <button type="button" class="total-card-eye-btn" onclick="event.stopPropagation(); window.toggleTotalCardVisibility('balance')" title="Скрыть">${eyeClosed}</button>
+                    </div>
+                    <div class="total-val total-card-amount" style="color:${totals.totalCap < 0 ? 'var(--muted)' : 'var(--green)'};">${fmt(totals.totalCap)}</div>
+                </div>`;
+
+        const creditsHtml = hideCredits
+            ? `<div class="total-card-mini" onclick="window.toggleTotalCardVisibility('credits')" title="Показать кредиты"><span>Кредиты (скрыты)</span><span>${eyeOpen} Показать</span></div>`
+            : `<div class="total-card total-card--credits" onclick="window.openTotalDebtDetails()" title="Нажмите для детализации долгов">
+                    <div class="total-card-header">
+                        <div class="total-card-title">Кредиты</div>
+                        <button type="button" class="total-card-eye-btn" onclick="event.stopPropagation(); window.toggleTotalCardVisibility('credits')" title="Скрыть">${eyeClosed}</button>
+                    </div>
+                    <div class="total-val neg total-card-amount">${totals.debt > 0 ? fmt(totals.debt) : '0 ₽'}</div>
+                </div>`;
+
+        totalBar.outerHTML = `<div class="total-cards">${balanceHtml}${creditsHtml}</div>`;
+    };
+
+    window.toggleTotalCardVisibility = function(card) {
+        if (typeof S === 'undefined') return;
+        if (!S.ui) S.ui = {};
+
+        if (card === 'balance') S.ui.hideBalanceCard = !S.ui.hideBalanceCard;
+        else if (card === 'credits') S.ui.hideCreditsCard = !S.ui.hideCreditsCard;
+        else return;
+
+        if (typeof save === 'function') save(false);
+        if (typeof renderDashboard === 'function') renderDashboard();
     };
 
     window.openTotalBalanceDetails = function() {
