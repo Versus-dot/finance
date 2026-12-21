@@ -1,8 +1,8 @@
 // ==========================================
-// МОДУЛЬ СТАТИСТИКИ (mod-stats.js) v68
+// МОДУЛЬ СТАТИСТИКИ (mod-stats.js) v69
 // ==========================================
 (function() {
-    console.log("✅ Модуль Статистики (mod-stats.js) v68 загружен");
+    console.log("✅ Модуль Статистики (mod-stats.js) v69 загружен");
 
     window._statsPeriod = window._statsPeriod || 'month';
     window._statsStart = window._statsStart || null;
@@ -220,7 +220,11 @@
     // Групповая классификация счёта для потоков «В накопления» и «Инвестировано».
     // Внутри одной группы переводы не меняют итог; между группами — меняют обе.
     function getAccountFlowGroup(acc) {
-        if (!acc || acc.isTransit) return 'ignore';
+        if (!acc) return 'ignore';
+        const flowTypes = ['deposit', 'savings', 'pds', 'brokerage', 'iis', 'invest_kopilka', 'crypto_wallet', 'crypto_exchange'];
+        // Транзитный флаг важен для накопительных/инвестиционных типов.
+        // Дебетовые карты и наличные — внешняя среда, даже если отмечены «Транзитный».
+        if (acc.isTransit) return (flowTypes.includes(acc.type) || acc.inCushion) ? 'ignore' : 'outside';
         if (acc.inCushion) return 'savings';
         if (acc.hedgeFor) return 'ignore';
         if (['deposit', 'savings', 'pds'].includes(acc.type)) return 'savings';
