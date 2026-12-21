@@ -1,8 +1,8 @@
 // ==========================================
-// МОДУЛЬ ФИКСОВ (mod-fixes.js) v224
+// МОДУЛЬ ФИКСОВ (mod-fixes.js) v225
 // ==========================================
 (function() {
-    console.log("✅ Модуль фиксов (mod-fixes.js) v224 загружен");
+    console.log("✅ Модуль фиксов (mod-fixes.js) v225 загружен");
 
     if (typeof S !== 'undefined') {
         if (!S.meta) S.meta = { deletedIds: [] };
@@ -125,7 +125,14 @@
             if (hedgeSelect) {
                 Array.from(hedgeSelect.options).forEach(opt => {
                     if (!opt.value) return; const card = getAcc(opt.value);
-                    if (card) { const bank = getBank(card.bankId); opt.textContent = `[${bank ? bank.name : 'Банк'}] ${card.name}`; }
+                    if (card) {
+                        if (typeof window.getAccountOptionText === 'function') {
+                            opt.textContent = window.getAccountOptionText(card);
+                        } else {
+                            const bank = getBank(card.bankId);
+                            opt.textContent = `[${bank ? bank.name : 'Банк'}] ${card.name}`;
+                        }
+                    }
                 });
             }
         }, 100);
