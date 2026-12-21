@@ -173,6 +173,7 @@
             if (!S.meta.deletedIds) S.meta.deletedIds = [];
             if (!S.meta.deletedSnapshotDates) S.meta.deletedSnapshotDates = [];
             S.meta.deletedBackupPoints = localDeletedPoints;
+            if (typeof window.refreshTodaySnapshot === 'function') window.refreshTodaySnapshot();
 
             if (typeof save === 'function') save(false);
             if (typeof applySettings === 'function') applySettings();
@@ -195,6 +196,7 @@
         if (typeof S === 'undefined') return;
         const isLocalEmpty = (!S.accounts || S.accounts.length === 0) && (!S.transactions || S.transactions.length === 0);
         if (isLocalEmpty) throw new Error('Попытка загрузить пустую базу заблокирована');
+        if (typeof window.refreshTodaySnapshot === 'function') window.refreshTodaySnapshot();
 
         const cloudS = JSON.parse(JSON.stringify(S));
         const localSettings = ['theme', 'badgeStyle', 'pinCode', 'yandexToken', 'tInvestToken', 'appTitle'];
@@ -288,12 +290,16 @@
         cloudSnaps.forEach(s => {
             if (allDeletedSnaps.includes(s.date)) return;
             const existing = snapMap.get(s.date);
-            if (!existing || s.total > existing.total) snapMap.set(s.date, s);
+            if (!existing) { snapMap.set(s.date, s); return; }
+            const localTime = Number(existing._updatedAt) || 0;
+            const cloudTime = Number(s._updatedAt) || 0;
+            if (cloudTime > localTime) snapMap.set(s.date, s);
         });
         S.snapshots = Array.from(snapMap.values()).sort((a, b) => a.date.localeCompare(b.date));
 
         S.settings = { ...cloudData.settings, ...localVisualSettings };
         S.settings.backupPoints = mergedPoints;
         S.meta = { deletedIds: allDeleted, deletedBackupPoints: allDeletedPoints, deletedSnapshotDates: allDeletedSnaps, _updatedAt: Date.now() };
+        if (typeof window.refreshTodaySnapshot === 'function') window.refreshTodaySnapshot();
     }
 })();

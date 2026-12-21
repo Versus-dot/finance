@@ -1,8 +1,8 @@
 // ==========================================
-// МОДУЛЬ КРУГОВОЙ ДИАГРАММЫ КАПИТАЛА (mod-chart.js) v132
+// МОДУЛЬ КРУГОВОЙ ДИАГРАММЫ КАПИТАЛА (mod-chart.js) v133
 // ==========================================
 (function() {
-    console.log("✅ Модуль круговой диаграммы (mod-chart.js) загружен (v132)");
+    console.log("✅ Модуль круговой диаграммы (mod-chart.js) загружен (v133)");
 
     let myChart = null;
     window._chartDrillDownPath = [];
@@ -45,27 +45,62 @@
         return shades;
     }
 
-    // ФИКС: Перезаписываем снимок за сегодня ПРАВИЛЬНОЙ суммой при старте
+    // Снимок за сегодня — «живая» точка: всегда соответствует текущему getCustomCapital().net.
+    window.refreshTodaySnapshot = function() {
+        if (typeof S === 'undefined' || !S.snapshots || typeof window.getCustomCapital !== 'function') return false;
+
+        const c = window.getCustomCapital();
+        const fresh = {
+            date: today(),
+            total: c.net,
+            breakdown: {
+                cushion: c.cushion,
+                pds: c.pds,
+                stocks: c.investments,
+                savings: c.savings,
+                crypto: c.crypto,
+                debt: c.debt
+            },
+            _updatedAt: Date.now()
+        };
+        const idx = S.snapshots.findIndex(s => s.date === fresh.date);
+        const approxEqual = (a, b) => Math.abs((Number(a) || 0) - (Number(b) || 0)) < 0.005;
+        const fields = ['cushion', 'pds', 'stocks', 'savings', 'crypto', 'debt'];
+
+        if (idx === -1) {
+            S.snapshots.push(fresh);
+            if (typeof save === 'function') save(false);
+            return true;
+        }
+
+        const existing = S.snapshots[idx];
+        const dataSame = approxEqual(existing.total, fresh.total) &&
+            existing.breakdown &&
+            fields.every(k => existing.breakdown[k] !== undefined && approxEqual(existing.breakdown[k], fresh.breakdown[k]));
+
+        if (dataSame) {
+            if (!existing._updatedAt) {
+                existing._updatedAt = Date.now();
+                if (typeof save === 'function') save(false);
+            }
+            return false;
+        }
+
+        S.snapshots[idx] = fresh;
+        if (typeof save === 'function') save(false);
+        return true;
+    };
+
+    const originalRenderAll = window.renderAll;
+    window.renderAll = function() {
+        if (typeof window.refreshTodaySnapshot === 'function') window.refreshTodaySnapshot();
+        if (originalRenderAll) return originalRenderAll.apply(this, arguments);
+    };
+
+    // ФИКС: пересчёт снимка за сегодня при старте и перед каждой перерисовкой
     setTimeout(() => {
         if (typeof S !== 'undefined' && S.snapshots) {
-            const dateStr = today();
-            const idx = S.snapshots.findIndex(s => s.date === dateStr);
-            if (idx > -1) S.snapshots.splice(idx, 1); // Удаляем старый неправильный
-            
-            const c = window.getCustomCapital ? window.getCustomCapital() : { net: 0 };
-            S.snapshots.push({ 
-                date: dateStr, 
-                total: c.net,
-                breakdown: {
-                    cushion: c.cushion,
-                    pds: c.pds,
-                    stocks: c.investments,
-                    savings: c.savings,
-                    crypto: c.crypto,
-                    debt: c.debt
-                }
-            });
-            if (typeof save === 'function') save(false);
+            window.refreshTodaySnapshot();
             if (typeof window.renderStats === 'function') window.renderStats();
         }
     }, 1000);
@@ -92,6 +127,7 @@
         S.snapshots.push({ 
             date: dateStr, 
             total: c.net,
+            _updatedAt: Date.now(),
             breakdown: {
                 cushion: c.cushion,
                 pds: c.pds,
