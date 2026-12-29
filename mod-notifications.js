@@ -1,8 +1,8 @@
 // ==========================================
-// МОДУЛЬ УВЕДОМЛЕНИЙ (mod-notifications.js) v12
+// МОДУЛЬ УВЕДОМЛЕНИЙ (mod-notifications.js) v13
 // ==========================================
 (function() {
-    console.log("✅ Модуль уведомлений (mod-notifications.js) v12 загружен");
+    console.log("✅ Модуль уведомлений (mod-notifications.js) v13 загружен");
 
     if (typeof S !== 'undefined') {
         if (S.settings.graceYellowDays === undefined) S.settings.graceYellowDays = 7;
@@ -95,25 +95,6 @@
     // ФИКС: Сохраняем оригинальную функцию и вызываем её
     const prevRenderMenu = window.renderMenuContent;
     window.renderMenuContent = function(level, type = '') {
-        if (level === 'main') {
-            if (prevRenderMenu) prevRenderMenu(level, type);
-            const content = document.getElementById('modalContent');
-            if (content) {
-                const menuSection = content.querySelector('.menu-section');
-                if (menuSection && !document.getElementById('menuBtnNotifications')) {
-                    const btn = document.createElement('button');
-                    btn.id = 'menuBtnNotifications';
-                    btn.className = 'menu-item-premium';
-                    btn.innerHTML = `<div class="menu-icon-wrap">🔔</div>Уведомления<span class="chevron">›</span>`;
-                    btn.onclick = () => window.openSubMenu('notifications', 'sub');
-                    
-                    const secBtn = Array.from(menuSection.children).find(el => el.textContent.includes('Безопасность'));
-                    if (secBtn) menuSection.insertBefore(btn, secBtn);
-                    else menuSection.appendChild(btn);
-                }
-            }
-            return;
-        }
         if (level === 'sub' && type === 'notifications') {
             const content = document.getElementById('modalContent');
             if (content) {

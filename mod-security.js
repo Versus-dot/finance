@@ -2,7 +2,7 @@
 // МОДУЛЬ БЕЗОПАСНОСТИ (mod-security.js)
 // ==========================================
 (function() {
-    console.log("✅ Модуль безопасности (mod-security.js) загружен");
+    console.log("✅ Модуль безопасности (mod-security.js) v264 загружен");
 
     const styleEl = document.createElement('style');
     styleEl.innerHTML = `
@@ -77,7 +77,7 @@
     // ==========================================
     window.openSecuritySettings = function() {
         openModal(`
-        <div class="modal-header"><h2>Безопасность</h2><button class="btn-icon" onclick="openMenu()">✕</button></div>
+        <div class="modal-header"><h2>Безопасность и доступ</h2><button class="btn-icon" onclick="closeModal()">✕</button></div>
         
         <div class="form-group"><label>PIN-код (4 цифры, пусто = отключен)</label><input type="text" id="secPin" maxlength="4" value="${S.settings.pinCode || ''}" placeholder="****"></div>
         
@@ -92,14 +92,7 @@
         <div class="form-group"><input type="password" id="secTInvestToken" value="${S.settings.tInvestToken || ''}" placeholder="Вставьте токен (Read-only)"></div>
         
         <button class="btn-primary btn-block" onclick="window.saveSecuritySettings()">Сохранить всё</button>
-
-        <hr style="border-color:var(--border); margin: 24px 0 16px;">
-        
-        <div style="font-weight:700; color:var(--red); margin-bottom:8px;">⚠️ Опасная зона</div>
-        <div style="font-size:12px; color:var(--muted); margin-bottom:12px; line-height:1.4;">Перед сбросом настоятельно рекомендуем сохранить резервную копию в облако. Эти действия нельзя отменить.</div>
-        
-        <button class="btn-secondary btn-block" style="margin-bottom:8px; border-color:var(--red); color:var(--red);" onclick="window.softReset()">Очистить историю (сохранить счета)</button>
-        <button class="btn-danger btn-block" onclick="window.hardReset()">Полный сброс (удалить всё)</button>
+        <div style="font-size:11px; color:var(--muted); line-height:1.4; margin-top:12px;">Токены хранятся только на этом устройстве. Сброс данных находится в меню: «Опасная зона».</div>
         `);
     };
 
@@ -111,7 +104,7 @@
         S.settings.tInvestToken = document.getElementById('secTInvestToken').value.trim();
         save(); 
         toast('Настройки безопасности сохранены'); 
-        window.openMenu();
+        closeModal();
         if (typeof syncSmart === 'function') syncSmart(true); 
     };
 

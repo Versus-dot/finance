@@ -1,8 +1,8 @@
 // ==========================================
-// МОДУЛЬ UI (Темы, Анимации, Меню) - mod-ui.js v215
+// МОДУЛЬ UI (Темы, Анимации, Меню) - mod-ui.js v216
 // ==========================================
 (function() {
-    console.log("✅ Модуль UI (mod-ui.js) загружен (v215)");
+    console.log("✅ Модуль UI (mod-ui.js) загружен (v216)");
 
     let lastBackPress = 0;
     let isMenuOpen = false;
@@ -456,28 +456,73 @@
             content.innerHTML = `
                 <div class="modal-header"><h2>Меню</h2><button class="btn-icon" onclick="closeModal()">✕</button></div>
                 <div class="menu-section">
-                    <button class="menu-item-premium" onclick="window.openSettings()"><div class="menu-icon-wrap">⚙️</div>Настройки приложения<span class="chevron">›</span></button>
-                    <button class="menu-item-premium" onclick="window.openSubMenu('sync', 'sub')"><div class="menu-icon-wrap">☁️</div>Данные и Синхронизация<span class="chevron">›</span></button>
-                    <button class="menu-item-premium" onclick="window.openSubMenu('appearance', 'sub')"><div class="menu-icon-wrap">🎨</div>Оформление<span class="chevron">›</span></button>
+                    <div class="menu-section-title">Настройки</div>
+                    <button class="menu-item-premium" onclick="window.openSettings()"><div class="menu-icon-wrap">⚙️</div>Приложение и модули<span class="chevron">›</span></button>
+                    <button class="menu-item-premium" onclick="window.openAppearanceSettings()"><div class="menu-icon-wrap">🎨</div>Оформление<span class="chevron">›</span></button>
+                    <button class="menu-item-premium" onclick="window.openGraceSettings()"><div class="menu-icon-wrap">🔔</div>Уведомления<span class="chevron">›</span></button>
                     <button class="menu-item-premium" onclick="window.openSubMenu('directories', 'sub')"><div class="menu-icon-wrap">📑</div>Справочники<span class="chevron">›</span></button>
-                    <button class="menu-item-premium" onclick="window.openSubMenu('security', 'sub')"><div class="menu-icon-wrap">🔒</div>Безопасность и Опасная зона<span class="chevron">›</span></button>
+                    <button class="menu-item-premium" onclick="window.openSecuritySettings()"><div class="menu-icon-wrap">🔐</div>Безопасность<span class="chevron">›</span></button>
+                </div>
+                <div class="menu-section">
+                    <div class="menu-section-title">Данные</div>
+                    <button class="menu-item-premium" onclick="window.openSubMenu('backups', 'sub')"><div class="menu-icon-wrap">☁️</div>Резервные копии и файлы<span class="chevron">›</span></button>
+                    <button class="menu-item-premium" onclick="window.openSubMenu('tinvest', 'sub')"><div class="menu-icon-wrap">📈</div>Т-Инвест<span class="chevron">›</span></button>
+                    <button class="menu-item-premium" onclick="window.openSubMenu('data_settings', 'sub')"><div class="menu-icon-wrap">📸</div>Снимки и курсы<span class="chevron">›</span></button>
+                </div>
+                <div class="menu-section" style="margin-bottom:0;">
+                    <div class="menu-section-title" style="color:var(--red);">Опасная зона</div>
+                    <button class="menu-item-premium warn" onclick="window.openSubMenu('danger', 'sub')"><div class="menu-icon-wrap">⚠️</div>Сброс и удаление данных<span class="chevron">›</span></button>
                 </div>
             `;
         } else if (level === 'sub') {
             let title = '';
             let items = '';
 
-            if (type === 'sync') {
-                title = 'Данные и Синхронизация';
+            if (type === 'tinvest' || type === 'sync') {
+                title = 'Т-Инвест';
                 items = `
-                    <button class="menu-item-premium" onclick="window.syncTInvest()"><div class="menu-icon-wrap">📈</div>Синхронизация Т-Инвест<span class="chevron">›</span></button>
+                    <button class="menu-item-premium" onclick="window.syncTInvest()"><div class="menu-icon-wrap">🔄</div>Синхронизировать Т-Инвест<span class="chevron">›</span></button>
                     <button class="menu-item-premium" onclick="window.syncTInvest(true)"><div class="menu-icon-wrap">⏳</div>Загрузить всю историю Т-Инвест<span class="chevron">›</span></button>
-                    <button class="menu-item-premium" onclick="window.deleteAllTInvestOperations()"><div class="menu-icon-wrap">🗑</div>Удалить все операции Т-Инвест<span class="chevron">›</span></button>
                     <button class="menu-item-premium" onclick="window.cleanupTInvestDuplicates()"><div class="menu-icon-wrap">🧹</div>Очистить дубли Т-Инвест<span class="chevron">›</span></button>
-                    <button class="menu-item-premium warn" onclick="window.wipeTransactionHistory()"><div class="menu-icon-wrap">🔥</div>Полный сброс операций (Оставить счета)<span class="chevron">›</span></button>
-                    <button class="menu-item-premium" onclick="window.openSubMenu('cloud_backups', 'sub2')"><div class="menu-icon-wrap">☁️</div>Облако и Бэкапы<span class="chevron">›</span></button>
-                    <button class="menu-item-premium" onclick="window.openSubMenu('local_files', 'sub2')"><div class="menu-icon-wrap">📂</div>Локальные файлы<span class="chevron">›</span></button>
-                    <button class="menu-item-premium" onclick="window.openSubMenu('data_settings', 'sub2')"><div class="menu-icon-wrap">⚙️</div>Настройки данных<span class="chevron">›</span></button>
+                `;
+            } else if (type === 'backups') {
+                title = 'Резервные копии и файлы';
+                items = `
+                    <div class="menu-section-title">Облако · Яндекс.Диск</div>
+                    <button class="menu-item-premium" onclick="window.syncSmart(true)"><div class="menu-icon-wrap">☁️</div>Сохранить в облако<span class="chevron">›</span></button>
+                    <button class="menu-item-premium" onclick="window.restoreFromCloud()"><div class="menu-icon-wrap">⬇️</div>Восстановить из облака<span class="chevron">›</span></button>
+                    <button class="menu-item-premium" onclick="window.openRestorePointsModal()"><div class="menu-icon-wrap">⏪</div>Точки восстановления<span class="chevron">›</span></button>
+                    <div class="menu-section-title" style="margin-top:16px;">Файл на устройстве</div>
+                    <button class="menu-item-premium" onclick="exportJSON()"><div class="menu-icon-wrap">📥</div>Скачать бэкап (JSON)<span class="chevron">›</span></button>
+                    <button class="menu-item-premium" onclick="importJSON()"><div class="menu-icon-wrap">📤</div>Восстановить из JSON<span class="chevron">›</span></button>
+                `;
+            } else if (type === 'data_settings') {
+                title = 'Снимки и курсы';
+                items = `
+                    <button class="menu-item-premium" onclick="window.openSnapshotFreqModal()"><div class="menu-icon-wrap">📸</div>Частота снимков<span class="chevron">›</span></button>
+                    <button class="menu-item-premium" onclick="fetchUSDT()"><div class="menu-icon-wrap">💱</div>Обновить курс USDT<span class="chevron">›</span></button>
+                `;
+            } else if (type === 'danger') {
+                title = 'Опасная зона';
+                items = `
+                    <div style="font-size:12px; color:var(--muted); line-height:1.45; margin-bottom:12px;">
+                        Эти действия удаляют данные без возможности отмены. Перед сбросом сохраните резервную копию.
+                    </div>
+                    <button class="menu-item-premium warn" onclick="window.wipeTransactionHistory()">
+                        <div class="menu-icon-wrap">🧹</div>
+                        <div><div>Очистить историю операций</div><div style="font-size:11px;color:var(--muted);font-weight:400;margin-top:2px;">Операции и снимки будут удалены; счета и банки останутся</div></div>
+                        <span class="chevron">›</span>
+                    </button>
+                    <button class="menu-item-premium warn" onclick="window.deleteAllTInvestOperations()">
+                        <div class="menu-icon-wrap">📉</div>
+                        <div><div>Удалить операции Т-Инвест</div><div style="font-size:11px;color:var(--muted);font-weight:400;margin-top:2px;">Только загруженные из Т-Инвест; ручные операции останутся</div></div>
+                        <span class="chevron">›</span>
+                    </button>
+                    <button class="menu-item-premium warn" onclick="window.hardReset()">
+                        <div class="menu-icon-wrap">🔥</div>
+                        <div><div>Полный сброс приложения</div><div style="font-size:11px;color:var(--muted);font-weight:400;margin-top:2px;">Удалит все счета, операции и настройки</div></div>
+                        <span class="chevron">›</span>
+                    </button>
                 `;
             } else if (type === 'appearance') {
                 title = 'Оформление';
