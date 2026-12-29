@@ -2,7 +2,7 @@
 // МОДУЛЬ ДЕТАЛИЗАЦИИ БАЛАНСА И КРЕДИТОВ (mod-balance.js)
 // ==========================================
 (function() {
-    console.log("✅ Модуль детализации баланса и кредитов загружен (v267)");
+    console.log("✅ Модуль детализации баланса и кредитов загружен (v268)");
 
     if (typeof S !== 'undefined') {
         if (!S.ui) S.ui = {};
@@ -108,8 +108,29 @@
             border-color: rgba(220, 38, 38, 0.18);
         }
         :root[data-theme="light"] .total-card-mini { box-shadow: 0 4px 12px rgba(15,23,42,0.05); }
+        .detail-account-row { cursor: pointer; border-radius: 12px; transition: background 0.2s; }
+        .detail-account-row:hover,
+        .detail-account-row:active { background: var(--card2); }
+        .detail-account-row:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
     `;
     document.head.appendChild(styleEl);
+
+    document.addEventListener('click', function(e) {
+        const row = e.target.closest ? e.target.closest('.detail-account-row') : null;
+        if (!row) return;
+        if (e.target.closest('button, a, input, select, textarea')) return;
+        const id = row.dataset.accountId;
+        if (id && typeof getAcc === 'function' && getAcc(id)) window.openAccountModal(id);
+    });
+
+    document.addEventListener('keydown', function(e) {
+        if (e.key !== 'Enter' && e.key !== ' ') return;
+        const row = e.target.closest ? e.target.closest('.detail-account-row') : null;
+        if (!row || e.target !== row) return;
+        e.preventDefault();
+        const id = row.dataset.accountId;
+        if (id && typeof getAcc === 'function' && getAcc(id)) window.openAccountModal(id);
+    });
 
     const eyeOpen = `<svg viewBox="0 0 24 24"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>`;
     const eyeClosed = `<svg viewBox="0 0 24 24"><path d="M9.88 9.88a3 3 0 1 0 4.24 4.24"/><path d="M10.73 5.08A10.43 10.43 0 0 1 12 5c7 0 10 7 10 7a13.16 13.16 0 0 1-1.67 2.68"/><path d="M6.61 6.61A13.526 13.526 0 0 0 2 12s3 7 10 7a9.74 9.74 0 0 0 5.39-1.61"/><line x1="2" y1="2" x2="22" y2="22"/></svg>`;
@@ -207,7 +228,7 @@
             const subText = pct !== null ? `${esc(bankName)} · ${pct}%` : `${esc(bankName)} · минус`;
             
             listHtml += `
-                <div style="display:flex; justify-content:space-between; align-items:center; padding:12px 0; border-bottom:1px solid var(--border);">
+                <div class="detail-account-row" role="button" tabindex="0" data-account-id="${acc.id}" title="Открыть карточку счёта" style="display:flex; justify-content:space-between; align-items:center; padding:12px 0; border-bottom:1px solid var(--border);">
                     <div style="display:flex; align-items:center; gap:10px;">
                         <div class="custom-svg-icon" style="color:${iconColor}; width:24px; height:24px;">${iconSvg}</div>
                         <div>
@@ -222,7 +243,7 @@
         window.openModal(`
             <div class="modal-header"><h2>💰 Из чего состоит баланс</h2><button class="btn-icon" onclick="closeModal()">✕</button></div>
             <div style="font-size: 24px; font-weight: 800; color: ${total >= 0 ? 'var(--green)' : 'var(--muted)'}; margin-bottom: 16px;">${fmt(total)}</div>
-            <div style="font-size: 12px; color: var(--muted); margin-bottom: 10px;">Счета, из которых складывается баланс. Плюс — зелёным, минус — серым.</div>
+            <div style="font-size: 12px; color: var(--muted); margin-bottom: 10px;">Счета, из которых складывается баланс. Плюс — зелёным, минус — серым.<br>Нажмите на счёт, чтобы открыть его карточку.</div>
             <div style="max-height: 350px; overflow-y: auto;">${listHtml}</div>
             <button class="btn-secondary btn-block" style="margin-top: 16px;" onclick="closeModal()">Понятно</button>
         `);
@@ -274,7 +295,7 @@
             const hedgeHtml = hedgePercent > 0 ? ` · <span>🛡️ Хеджирована на ${hedgePercent}%</span>` : '';
 
             listHtml += `
-                <div style="display:flex; justify-content:space-between; align-items:center; padding:12px 0; border-bottom:1px solid var(--border);">
+                <div class="detail-account-row" role="button" tabindex="0" data-account-id="${acc.id}" title="Открыть карточку счёта" style="display:flex; justify-content:space-between; align-items:center; padding:12px 0; border-bottom:1px solid var(--border);">
                     <div style="display:flex; align-items:center; gap:10px;">
                         <div class="custom-svg-icon" style="color:${iconColor}; width:24px; height:24px;">${iconSvg}</div>
                         <div>
@@ -292,6 +313,7 @@
         window.openModal(`
             <div class="modal-header"><h2>💳 Из чего состоит долг</h2><button class="btn-icon" onclick="closeModal()">✕</button></div>
             <div style="font-size: 24px; font-weight: 800; color: var(--red); margin-bottom: 16px;">${fmt(totalDebt)}</div>
+            <div style="font-size: 12px; color: var(--muted); margin-bottom: 10px;">Нажмите на счёт, чтобы открыть его карточку.</div>
             <div style="max-height: 350px; overflow-y: auto;">${listHtml}</div>
             <button class="btn-secondary btn-block" style="margin-top: 16px;" onclick="closeModal()">Понятно</button>
         `);

@@ -1,8 +1,8 @@
 // ==========================================
-// МОДУЛЬ КРУГОВОЙ ДИАГРАММЫ КАПИТАЛА (mod-chart.js) v133
+// МОДУЛЬ КРУГОВОЙ ДИАГРАММЫ КАПИТАЛА (mod-chart.js) v134
 // ==========================================
 (function() {
-    console.log("✅ Модуль круговой диаграммы (mod-chart.js) загружен (v133)");
+    console.log("✅ Модуль круговой диаграммы (mod-chart.js) загружен (v134)");
 
     let myChart = null;
     window._chartDrillDownPath = [];
@@ -425,7 +425,7 @@
             const bankName = bank ? bank.name : 'Банк';
             
             listHtml += `
-                <div style="display:flex; justify-content:space-between; align-items:center; padding:12px 0; border-bottom:1px solid var(--border);">
+                <div class="detail-account-row" role="button" tabindex="0" data-account-id="${acc.id}" title="Открыть карточку счёта" style="display:flex; justify-content:space-between; align-items:center; padding:12px 0; border-bottom:1px solid var(--border);">
                     <div>
                         <div style="font-weight:600; font-size:14px;">${esc(acc.name)}</div>
                         <div style="font-size:11px; color:var(--muted);">${esc(bankName)}</div>
@@ -448,6 +448,7 @@
             <div style="font-size: 24px; font-weight: 800; color: ${category.color}; margin-bottom: 16px;">
                 ${fmt(category.value)}
             </div>
+            <div style="font-size: 12px; color: var(--muted); margin-bottom: 10px;">Нажмите на счёт, чтобы открыть его карточку.</div>
             <div style="max-height: 300px; overflow-y: auto;">
                 ${listHtml}
             </div>

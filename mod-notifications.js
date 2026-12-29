@@ -1,8 +1,8 @@
 // ==========================================
-// МОДУЛЬ УВЕДОМЛЕНИЙ (mod-notifications.js) v9
+// МОДУЛЬ УВЕДОМЛЕНИЙ (mod-notifications.js) v11
 // ==========================================
 (function() {
-    console.log("✅ Модуль уведомлений (mod-notifications.js) v9 загружен");
+    console.log("✅ Модуль уведомлений (mod-notifications.js) v11 загружен");
 
     if (typeof S !== 'undefined') {
         if (S.settings.graceYellowDays === undefined) S.settings.graceYellowDays = 7;
@@ -66,7 +66,7 @@
         const cards = S.accounts.filter(a => a.type === 'credit' && a.gracePeriod && !a.archived && Math.max(0, (a.creditLimit || 0) - accValue(a)) > 0);
         cards.sort((a,b) => new Date(a.gracePeriod) - new Date(b.gracePeriod));
         
-        let html = `<div class="modal-header"><h2>Льготные периоды</h2><button class="btn-icon" onclick="closeModal()">✕</button></div><div style="max-height:60vh; overflow-y:auto;">`;
+        let html = `<div class="modal-header"><h2>Льготные периоды</h2><button class="btn-icon" onclick="closeModal()">✕</button></div><div style="font-size:12px; color:var(--muted); margin-bottom:8px;">Нажмите на счёт, чтобы открыть его карточку.</div><div style="max-height:60vh; overflow-y:auto;">`;
         const today = new Date(); today.setHours(0,0,0,0);
         
         cards.forEach(a => {
@@ -82,7 +82,7 @@
             else { return; }
 
             const bank = S.banks.find(b => b.id === a.bankId);
-            html += `<div class="modal-list-item">
+            html += `<div class="modal-list-item detail-account-row" role="button" tabindex="0" data-account-id="${a.id}" title="Открыть карточку счёта">
                 <div><div style="font-weight:600;">${esc(a.name)}</div><div style="font-size:11px; color:var(--muted);">${esc(bank ? bank.name : 'Банк')}</div></div>
                 <div style="font-weight:700; color:${statusColor};">${statusText}</div>
             </div>`;

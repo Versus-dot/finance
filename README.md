@@ -1,4 +1,4 @@
-# 🏦 Финансовое PWA-приложение (finance) — v444
+# 🏦 Финансовое PWA-приложение (finance) — v445
 
 ## 🚨 ГЛАВНОЕ ПРАВИЛО ДЛЯ ИИ (Прочитай перед началом работы!)
 **КАЖДЫЙ НОВЫЙ ЧАТ ИИ ОБЯЗАН ОБНОВЛЯТЬ ЭТОТ ФАЙЛ (README.md) ПРИ ВНЕСЕНИИ ИЗМЕНЕНИЙ В ПРОЕКТ.**
@@ -54,10 +54,12 @@
 
 29. **Единый денежный формат в полях:** `mod-input-format.js` (v2) оборачивает денежные `input[type=number]` (`txAmount`, `recNewBal`, `accBalance`, `accCreditLimit`, `accrueAmount`, `budLimit`, `goalTarget`, `ccLimitInput`, `ccBalanceInput`, `cushionTargetInput`) в `.money-input-wrap` и показывает поверх поля отформатированную сумму через `fmtPlain` — `100 000 ₽`, `1 601,06 ₽`. В фокусе overlay скрывается, редактируется обычное числовое значение; после потери фокуса/Enter/submit сумма округляется до двух знаков. Синхронизация overlay с программными изменениями `value` сделана через собственный геттер/сеттер без изменения логики форм; денежные поля остаются `type=number`. Ставка, сроки и пороги уведомлений не получают `₽`. Изменены `mod-input-format.js` (1→2), `index.html`, `sw.js` (v443→v444).
 
+30. **Клик по счёту в списках детализации:** строки счетов в модалках «Из чего состоит долг», «Из чего состоит баланс», «Подушка безопасности», в детализации категории круговой диаграммы и в «Льготных периодах» стали кликабельными (`detail-account-row`, `data-account-id`, `role=button`, `tabindex=0`); добавлены подсказки «Нажмите на счёт, чтобы открыть его карточку», hover/active-подсветка и фокус. Делегированный обработчик в `mod-balance.js` по клику/Enter/Space вызывает `window.openAccountModal(id)`; списки выбора счетов и закрытые счета не затронуты. Изменены `mod-balance.js` (267→268), `mod-cushion.js` (4→5), `mod-chart.js` (133→134), `mod-notifications.js` (10→11), `index.html`, `sw.js` (v444→v445).
+
 ## 🚧 Текущие задачи (To-Do)
 **Ассистент: Cline, модель DeepSeek v4-pro (1M), Plan/Act разделены.** Работа через промты (сначала архитектура, потом по слову «Погнали»).
 
-**Текущие версии:** `sw.js = finance-v444`; `style.css=185`; `index.html`: `app.js=75`, `mod-sync=278`, `search-fix=60`, `mod-stats=69`, `mod-capital-graph=8`, `mod-backups=272`, `mod-ui=214`, `mod-balance=267`, `mod-analytics-widget=20`, `mod-fixes=225`, `mod-account-info=6`, `mod-account-close=1`, `mod-credit-cards=264`, `mod-input-format=2`, `mod-chart=133`, `mod-tinvest-fix=18`.
+**Текущие версии:** `sw.js = finance-v445`; `style.css=185`; `index.html`: `app.js=75`, `mod-sync=278`, `search-fix=60`, `mod-stats=69`, `mod-capital-graph=8`, `mod-backups=272`, `mod-ui=214`, `mod-balance=268`, `mod-cushion=5`, `mod-analytics-widget=20`, `mod-fixes=225`, `mod-account-info=6`, `mod-account-close=1`, `mod-credit-cards=264`, `mod-input-format=2`, `mod-chart=134`, `mod-notifications=11`, `mod-tinvest-fix=18`.
 
 Открытых багов нет. Возможные улучшения (опционально):
 - сделать масштаб Y графика ещё мягче (если будет «цеплять глаз»);
