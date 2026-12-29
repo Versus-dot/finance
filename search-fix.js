@@ -1,5 +1,5 @@
 // ==========================================
-// Умный поиск и фикс курсора (v58) - search-fix.js
+// Умный поиск и фикс курсора (v59) - search-fix.js
 // ==========================================
 
 window.renderTransactions = function() {
@@ -8,19 +8,6 @@ window.renderTransactions = function() {
 
     // 1. Если это первый рендер — создаем статичную часть (поиск, фильтры)
     if (!listWrapper) {
-        // Генерируем список счетов для фильтра
-        let accOpts = `<option value="all" ${window.txAccFilter === 'all' || !window.txAccFilter ? 'selected' : ''}>🏦 Все счета</option>`;
-        if (typeof S !== 'undefined' && S.accounts) {
-            const activeAccs = S.accounts.filter(a => !a.archived);
-            const archivedAccs = S.accounts.filter(a => a.archived);
-            activeAccs.forEach(a => {
-                accOpts += `<option value="${a.id}" ${window.txAccFilter === a.id ? 'selected' : ''}>${esc(a.name)}</option>`;
-            });
-            if (archivedAccs.length > 0) {
-                accOpts += `<option value="archived" ${window.txAccFilter === 'archived' ? 'selected' : ''}>📦 Архивные счета</option>`;
-            }
-        }
-
         let html = `
         <div class="search-input"><input id="txSearchInp" type="text" placeholder="Поиск по всему..." value="${typeof esc === 'function' ? esc(txSearch) : txSearch}"></div>
         <div class="chips">
@@ -35,9 +22,10 @@ window.renderTransactions = function() {
             <input type="date" id="txDateEnd" value="${txDateEnd}" onchange="txDateEnd=this.value;renderTransactions()" title="По дату">
         </div>
         <div class="form-group" style="margin-bottom:12px;">
-            <select id="txAccSelect" onchange="window.txAccFilter=this.value;renderTransactions()" style="padding: 10px 14px; border-radius: 12px; font-size: 14px; background: var(--card2); color: var(--text); border: 1px solid var(--border); width: 100%; outline:none;">
-                ${accOpts}
-            </select>
+            <button type="button" id="txAccFilterBtn" class="custom-select-btn" onclick="window.openTransactionAccountFilter()" aria-haspopup="dialog" title="Фильтр по счёту">
+                <span id="txAccFilterLabel"><span class="acc-ctx-label"><span class="acc-ctx-name">🏦 Все счета</span></span></span>
+                <span aria-hidden="true" style="color:var(--muted); font-size:12px; flex:0 0 auto; margin-left:8px;">▾</span>
+            </button>
         </div>
         <div id="txListWrapper"></div>`;
         
@@ -61,9 +49,6 @@ window.renderTransactions = function() {
         el.querySelectorAll('.chip').forEach(c => {
             c.classList.toggle('active', c.dataset.f === txFilter);
         });
-        // Синхронизируем селект, если он слетел
-        const accSel = document.getElementById('txAccSelect');
-        if (accSel && window.txAccFilter) accSel.value = window.txAccFilter;
     }
 
     // 2. Фильтруем данные

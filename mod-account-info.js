@@ -1,8 +1,8 @@
 // ==========================================
-// МОДУЛЬ КОНТЕКСТА СЧЁТА В ВЫБОРЕ (mod-account-info.js) v3
+// МОДУЛЬ КОНТЕКСТА СЧЁТА В ВЫБОРЕ (mod-account-info.js) v4
 // ==========================================
 (function() {
-    console.log("✅ Модуль информации о счёте в списках выбора загружен (v3)");
+    console.log("✅ Модуль информации о счёте в списках выбора загружен (v4)");
 
     const styleEl = document.createElement('style');
     styleEl.innerHTML = `
@@ -96,71 +96,98 @@
         if (getAcc(accId) && typeof window.updateAccDisplay === 'function') {
             window.updateAccDisplay(accId, targetInputId + 'Name', targetBadgeId);
         }
+        if (targetInputId === 'txFilterPickInput') {
+            window.txAccFilter = accId;
+            if (typeof renderTransactions === 'function') renderTransactions();
+        }
     };
 
-    // Фильтр по счетам на странице операций: обновляем подписи при каждом рендере.
-    function refreshTransactionAccountFilter() {
-        const select = document.getElementById('txAccSelect');
-        if (!select || typeof S === 'undefined' || !S.accounts) return;
+    function getTransactionFilterLabelHtml() {
+        const current = window.txAccFilter || 'all';
+        if (current === 'all') {
+            return '<span class="acc-ctx-label"><span class="acc-ctx-name">🏦 Все счета</span><span class="acc-ctx-meta">Показать операции по всем счетам</span></span>';
+        }
+        if (current === 'archived') {
+            return '<span class="acc-ctx-label"><span class="acc-ctx-name">🗂 Закрытые счета</span><span class="acc-ctx-meta">Операции по закрытым счетам</span></span>';
+        }
+        const acc = getAcc(current);
+        return acc ? getAccountLabelHtml(acc) : '<span class="acc-ctx-label"><span class="acc-ctx-name">🏦 Все счета</span><span class="acc-ctx-meta">Показать операции по всем счетам</span></span>';
+    }
+
+    function updateTransactionAccountFilterButton() {
+        const label = document.getElementById('txAccFilterLabel');
+        if (!label) return;
+        const current = window.txAccFilter || 'all';
+        if (current !== 'all' && current !== 'archived') {
+            const currentAcc = getAcc(current);
+            const available = currentAcc && !currentAcc.archived && filterAccountsForDisplay([currentAcc]).length > 0;
+            if (!available) window.txAccFilter = 'all';
+        }
+        label.innerHTML = getTransactionFilterLabelHtml();
+    }
+
+    window.setTransactionAccountFilter = function(value) {
+        window.txAccFilter = value || 'all';
+        if (typeof closePicker === 'function') closePicker();
+        if (typeof renderTransactions === 'function') renderTransactions();
+    };
+
+    function makeFilterSpecialRow(value, iconSvg, title, subtitle, iconColor) {
+        const current = window.txAccFilter || 'all';
+        const isSelected = value === 'all' ? current === 'all' : current === value;
+        const rowStyle = isSelected ? 'background:var(--accent); color:#fff;' : '';
+        const subColor = isSelected ? '#e2e8f0' : 'var(--muted)';
+        const finalIconColor = isSelected ? '#fff' : iconColor;
+        return `<div class="acc-option" style="padding:12px 16px; border-bottom:1px solid var(--border); display:flex; justify-content:space-between; align-items:center; cursor:pointer; ${rowStyle}" onclick="window.setTransactionAccountFilter('${value}')">
+            <div style="display:flex; align-items:center; gap:10px;">
+                <div class="custom-svg-icon" style="color:${finalIconColor};">${iconSvg}</div>
+                <div>
+                    <div style="font-weight:600; font-size:14px;">${title}</div>
+                    <div style="font-size:11px; color:${subColor};">${subtitle}</div>
+                </div>
+            </div>
+        </div>`;
+    }
+
+    window.openTransactionAccountFilter = function() {
+        let pickInput = document.getElementById('txFilterPickInput');
+        if (!pickInput) {
+            const holder = document.createElement('div');
+            holder.style.display = 'none';
+            holder.innerHTML = '<input type="hidden" id="txFilterPickInput" value=""><span id="txFilterPickInputName"></span><span id="txFilterPickBadge"></span>';
+            document.body.appendChild(holder);
+            pickInput = document.getElementById('txFilterPickInput');
+        }
 
         const current = window.txAccFilter || 'all';
-        const activeAccs = filterAccountsForDisplay(S.accounts.filter(a => !a.archived));
-        const archivedAccs = S.accounts.filter(a => a.archived);
-        let optionsHtml = '<option value="all">🏦 Все счета</option>';
-        const groupedIds = new Set();
-        const topBanks = filterBanksForDisplay(S.banks.filter(b => !b.parentId));
+        const currentAcc = (current !== 'all' && current !== 'archived') ? getAcc(current) : null;
+        pickInput.value = currentAcc ? current : '';
 
-        topBanks.forEach(bank => {
-            const directAccs = activeAccs.filter(a => a.bankId === bank.id);
-            const subBanks = filterBanksForDisplay(S.banks.filter(sb => sb.parentId === bank.id));
-            let groupHtml = '';
+        if (typeof window.openAccountPicker !== 'function') return;
+        window.openAccountPicker('txFilterPickInput', 'txFilterPickBadge');
 
-            subBanks.forEach(subBank => {
-                activeAccs.filter(a => a.bankId === subBank.id).forEach(a => {
-                    groupedIds.add(a.id);
-                    groupHtml += `<option value="${esc(a.id)}">${esc(getGroupedOptionText(a, subBank))}</option>`;
-                });
-            });
+        const content = document.getElementById('modalContent2');
+        if (!content) return;
+        const header = content.querySelector('.modal-header');
+        const title = header ? header.querySelector('h2') : null;
+        if (title) title.textContent = 'Фильтр по счёту';
 
-            directAccs.forEach(a => {
-                groupedIds.add(a.id);
-                groupHtml += `<option value="${esc(a.id)}">${esc(getGroupedOptionText(a, null))}</option>`;
-            });
-
-            if (groupHtml) {
-                optionsHtml += `<optgroup label="${esc(bank.name)}">${groupHtml}</optgroup>`;
-            }
-        });
-
-        const ungroupedAccs = activeAccs.filter(a => !groupedIds.has(a.id));
-        if (ungroupedAccs.length > 0) {
-            let ungroupedHtml = '';
-            ungroupedAccs.forEach(a => {
-                ungroupedHtml += `<option value="${esc(a.id)}">${esc(getGroupedOptionText(a, null))}</option>`;
-            });
-            optionsHtml += `<optgroup label="Банк не указан">${ungroupedHtml}</optgroup>`;
+        const allIcon = '<svg viewBox="0 0 24 24"><path d="M3 10 12 4l9 6"/><path d="M5 10v8h14v-8"/><path d="M9 18v-5h6v5"/></svg>';
+        const closedIcon = '<svg viewBox="0 0 24 24"><path d="M4 7h16v4H4z"/><path d="M6 11v8h12v-8"/><path d="M10 15h4"/></svg>';
+        let specialHtml = makeFilterSpecialRow('all', allIcon, 'Все счета', 'Показать операции по всем счетам', 'var(--accent)');
+        if (S.accounts.some(a => a.archived)) {
+            specialHtml += makeFilterSpecialRow('archived', closedIcon, 'Закрытые счета', 'Операции по закрытым счетам', 'var(--muted)');
         }
-
-        if (archivedAccs.length > 0) {
-            optionsHtml += '<option value="archived">🗂 Закрытые счета</option>';
-        }
-
-        select.innerHTML = optionsHtml;
-        const hasCurrent = Array.from(select.options).some(opt => opt.value === current);
-        if (hasCurrent) {
-            select.value = current;
-        } else {
-            window.txAccFilter = 'all';
-            select.value = 'all';
-        }
-    }
+        if (header) header.insertAdjacentHTML('afterend', specialHtml);
+        else content.insertAdjacentHTML('afterbegin', specialHtml);
+    };
 
     const prevRenderTransactions = window.renderTransactions;
     if (typeof prevRenderTransactions === 'function') {
         window.renderTransactions = function() {
             prevRenderTransactions.apply(this, arguments);
             try {
-                refreshTransactionAccountFilter();
+                updateTransactionAccountFilterButton();
             } catch (e) {
                 console.error('Ошибка подписи счёта в фильтре операций:', e);
             }
@@ -318,7 +345,7 @@
     }
 
     try {
-        refreshTransactionAccountFilter();
+        updateTransactionAccountFilterButton();
     } catch (e) {
         console.error('Ошибка начального обновления фильтра счетов:', e);
     }
