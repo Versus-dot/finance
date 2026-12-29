@@ -1,8 +1,8 @@
 // ==========================================
-// МОДУЛЬ КОНТЕКСТА СЧЁТА В ВЫБОРЕ (mod-account-info.js) v4
+// МОДУЛЬ КОНТЕКСТА СЧЁТА В ВЫБОРЕ (mod-account-info.js) v5
 // ==========================================
 (function() {
-    console.log("✅ Модуль информации о счёте в списках выбора загружен (v4)");
+    console.log("✅ Модуль информации о счёте в списках выбора загружен (v5)");
 
     const styleEl = document.createElement('style');
     styleEl.innerHTML = `
@@ -36,6 +36,30 @@
         .goal-chip .acc-ctx-name { font-size: 12px; }
         .goal-chip .acc-ctx-meta { font-size: 10px; }
         .goal-chip .acc-ctx-label { min-width: 0; }
+        .acc-filter-group-heading {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            min-height: 34px;
+            padding: 8px 10px;
+            border-radius: 10px;
+            background: var(--card2);
+            color: var(--text);
+            cursor: pointer;
+            transition: background 0.2s, color 0.2s;
+        }
+        .acc-filter-group-heading:hover { background: var(--card); }
+        .acc-filter-group-heading.is-selected { background: var(--accent); color: #fff; }
+        .acc-filter-group-heading .acc-filter-group-hint {
+            font-size: 10px;
+            font-weight: 600;
+            color: var(--muted);
+            white-space: nowrap;
+        }
+        .acc-filter-group-heading.is-selected .acc-filter-group-hint { color: #fff; opacity: 0.9; }
+        .acc-filter-group-heading--top { margin: 12px -4px 4px; font-size: 12px; font-weight: 700; }
+        .acc-filter-group-heading--sub { margin: 6px 0 4px 10px; font-size: 11px; font-weight: 600; }
     `;
     document.head.appendChild(styleEl);
 
@@ -110,18 +134,54 @@
         if (current === 'archived') {
             return '<span class="acc-ctx-label"><span class="acc-ctx-name">🗂 Закрытые счета</span><span class="acc-ctx-meta">Операции по закрытым счетам</span></span>';
         }
+        if (String(current).startsWith(TX_BANK_FILTER_PREFIX)) {
+            const bankId = String(current).slice(TX_BANK_FILTER_PREFIX.length);
+            const bank = getBank(bankId);
+            if (bank) {
+                const parent = bank.parentId ? getBank(bank.parentId) : null;
+                const bankPath = parent ? `${parent.name} / ${bank.name}` : bank.name;
+                const count = getTxBankFilterAccountIds(bankId).length;
+                return `<span class="acc-ctx-label"><span class="acc-ctx-name">🏦 ${esc(bankPath)} · все счета</span><span class="acc-ctx-meta">Группа банка · счетов: ${count}</span></span>`;
+            }
+        }
         const acc = getAcc(current);
         return acc ? getAccountLabelHtml(acc) : '<span class="acc-ctx-label"><span class="acc-ctx-name">🏦 Все счета</span><span class="acc-ctx-meta">Показать операции по всем счетам</span></span>';
     }
+
+    const TX_BANK_FILTER_PREFIX = 'bank:';
+
+    window.getTxBankFilterAccountIds = function(bankId) {
+        const rootBank = getBank(bankId);
+        if (!rootBank) return [];
+        const bankIds = new Set([rootBank.id]);
+        let changed = true;
+        while (changed) {
+            changed = false;
+            S.banks.forEach(bank => {
+                if (bank.parentId && bankIds.has(bank.parentId) && !bankIds.has(bank.id)) {
+                    bankIds.add(bank.id);
+                    changed = true;
+                }
+            });
+        }
+        return filterAccountsForDisplay(S.accounts.filter(a => !a.archived && bankIds.has(a.bankId))).map(a => a.id);
+    };
 
     function updateTransactionAccountFilterButton() {
         const label = document.getElementById('txAccFilterLabel');
         if (!label) return;
         const current = window.txAccFilter || 'all';
         if (current !== 'all' && current !== 'archived') {
-            const currentAcc = getAcc(current);
-            const available = currentAcc && !currentAcc.archived && filterAccountsForDisplay([currentAcc]).length > 0;
-            if (!available) window.txAccFilter = 'all';
+            if (String(current).startsWith(TX_BANK_FILTER_PREFIX)) {
+                const bankId = String(current).slice(TX_BANK_FILTER_PREFIX.length);
+                if (!getBank(bankId) || getTxBankFilterAccountIds(bankId).length === 0) {
+                    window.txAccFilter = 'all';
+                }
+            } else {
+                const currentAcc = getAcc(current);
+                const available = currentAcc && !currentAcc.archived && filterAccountsForDisplay([currentAcc]).length > 0;
+                if (!available) window.txAccFilter = 'all';
+            }
         }
         label.innerHTML = getTransactionFilterLabelHtml();
     }
@@ -149,6 +209,44 @@
         </div>`;
     }
 
+    function decorateTransactionFilterBankGroups(content) {
+        const activeAccs = filterAccountsForDisplay(S.accounts.filter(a => !a.archived));
+        const topBanks = filterBanksForDisplay(S.banks.filter(b => !b.parentId));
+        const groups = [];
+        topBanks.forEach(bank => {
+            const subBanks = filterBanksForDisplay(S.banks.filter(sb => sb.parentId === bank.id));
+            const hasAny = activeAccs.some(a => a.bankId === bank.id) || subBanks.some(sb => activeAccs.some(a => a.bankId === sb.id));
+            if (!hasAny) return;
+            groups.push({ id: bank.id, level: 'top', name: bank.name });
+            subBanks.forEach(sb => {
+                if (activeAccs.some(a => a.bankId === sb.id)) groups.push({ id: sb.id, level: 'sub', name: sb.name });
+            });
+        });
+
+        const headingEls = Array.from(content.children).filter(el =>
+            el.tagName === 'DIV' && !el.classList.contains('acc-option') && !el.classList.contains('modal-header') && !el.classList.contains('empty')
+        );
+        headingEls.forEach((el, i) => {
+            const group = groups[i];
+            if (!group) return;
+            const value = TX_BANK_FILTER_PREFIX + group.id;
+            const selected = window.txAccFilter === value;
+            el.className = `acc-filter-group-heading acc-filter-group-heading--${group.level}${selected ? ' is-selected' : ''}`;
+            el.removeAttribute('style');
+            el.setAttribute('role', 'button');
+            el.tabIndex = 0;
+            const prefix = group.level === 'sub' ? '↳ ' : '';
+            el.innerHTML = `<span>${prefix}${esc(group.name)}</span><span class="acc-filter-group-hint">${selected ? '✓ выбрано' : 'все счета →'}</span>`;
+            el.onclick = function() { window.setTransactionAccountFilter(value); };
+            el.onkeydown = function(e) {
+                if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    window.setTransactionAccountFilter(value);
+                }
+            };
+        });
+    }
+
     window.openTransactionAccountFilter = function() {
         let pickInput = document.getElementById('txFilterPickInput');
         if (!pickInput) {
@@ -171,6 +269,7 @@
         const header = content.querySelector('.modal-header');
         const title = header ? header.querySelector('h2') : null;
         if (title) title.textContent = 'Фильтр по счёту';
+        decorateTransactionFilterBankGroups(content);
 
         const allIcon = '<svg viewBox="0 0 24 24"><path d="M3 10 12 4l9 6"/><path d="M5 10v8h14v-8"/><path d="M9 18v-5h6v5"/></svg>';
         const closedIcon = '<svg viewBox="0 0 24 24"><path d="M4 7h16v4H4z"/><path d="M6 11v8h12v-8"/><path d="M10 15h4"/></svg>';

@@ -1,5 +1,5 @@
 // ==========================================
-// Умный поиск и фикс курсора (v59) - search-fix.js
+// Умный поиск и фикс курсора (v60) - search-fix.js
 // ==========================================
 
 window.renderTransactions = function() {
@@ -59,6 +59,12 @@ window.renderTransactions = function() {
         if (window.txAccFilter === 'archived') {
             const archIds = S.accounts.filter(a => a.archived).map(a => a.id);
             list = list.filter(t => archIds.includes(t.accountId) || archIds.includes(t.toAccountId));
+        } else if (String(window.txAccFilter).startsWith('bank:')) {
+            const bankId = String(window.txAccFilter).slice(5);
+            const bankAccIds = typeof window.getTxBankFilterAccountIds === 'function'
+                ? window.getTxBankFilterAccountIds(bankId)
+                : [];
+            list = list.filter(t => bankAccIds.includes(t.accountId) || bankAccIds.includes(t.toAccountId));
         } else {
             list = list.filter(t => t.accountId === window.txAccFilter || t.toAccountId === window.txAccFilter);
         }
@@ -140,4 +146,4 @@ function renderTxItem(t){
 
     return `<div class="tx-item" style="${ignoreStyle}" onclick="openTxModal('${t.id}')"><div class="icon ${cls}">${icon}</div><div class="body"><div class="title">${esc(title)}</div><div class="meta">${esc(meta)}${t.note?' · '+esc(t.note):''}</div></div><div class="amount ${cls}">${sign}${fmt(amount)}</div></div>`;
 }
-console.log('✅ Умный поиск (v58) загружен');
+console.log('✅ Умный поиск (v60) загружен');
