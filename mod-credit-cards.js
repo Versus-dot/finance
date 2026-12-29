@@ -1,8 +1,19 @@
 // ==========================================
-// МОДУЛЬ КРЕДИТНЫХ КАРТ (mod-credit-cards.js) v11
+// МОДУЛЬ КРЕДИТНЫХ КАРТ (mod-credit-cards.js) v12
 // ==========================================
 (function() {
-    console.log("✅ Модуль кредитных карт (mod-credit-cards.js) v11 загружен");
+    console.log("✅ Модуль кредитных карт (mod-credit-cards.js) v12 загружен");
+
+    const moneyInputValue = value => {
+        if (typeof window.formatMoneyInputValue === 'function') return window.formatMoneyInputValue(value);
+        const n = Number(value);
+        return Number.isFinite(n) ? String(Number(n.toFixed(2))) : '';
+    };
+    const roundMoney = value => {
+        if (typeof window.roundMoney === 'function') return window.roundMoney(value);
+        const n = Number(value);
+        return Number.isFinite(n) ? Number(n.toFixed(2)) : 0;
+    };
     
     const prevOpenAccountModal = window.openAccountModal;
     
@@ -69,8 +80,8 @@
         function buildUI() {
             let ccUI = document.getElementById('ccCustomUI');
             
-            const limit = acc ? (acc.creditLimit || 0) : 0;
-            const currentBalance = acc ? accValue(acc) : 0;
+            const limit = acc ? roundMoney(acc.creditLimit || 0) : 0;
+            const currentBalance = acc ? roundMoney(accValue(acc)) : 0;
             
             if (!ccUI) {
                 ccUI = document.createElement('div');
@@ -84,11 +95,11 @@
                 ccUI.innerHTML = `
                     <div class="form-group" style="margin-bottom:0;">
                         <label>Кредитный лимит</label>
-                        <input type="number" step="0.01" id="ccLimitInput" value="${limit}">
+                        <input type="number" step="0.01" id="ccLimitInput" value="${moneyInputValue(limit)}">
                     </div>
                     <div class="form-group" style="margin-bottom:0;">
                         <label>Текущий баланс</label>
-                        <input type="number" step="0.01" id="ccBalanceInput" value="${currentBalance}">
+                        <input type="number" step="0.01" id="ccBalanceInput" value="${moneyInputValue(currentBalance)}">
                     </div>
                     <div class="form-group" style="margin-bottom:0;">
                         <label>Задолженность</label>
@@ -111,13 +122,13 @@
                 function updateDebtUI() {
                     const L = parseFloat(limitInp.value) || 0;
                     const B = parseFloat(balInp.value) || 0;
-                    const D = L - B;
+                    const D = roundMoney(L - B);
                     
                     if (D > 0) {
-                        debtInp.value = '-' + fmt(D);
+                        debtInp.value = fmtPlain(D);
                         debtInp.style.color = 'var(--red)';
                     } else if (D < 0) {
-                        debtInp.value = 'Ваши средства: +' + fmt(Math.abs(D));
+                        debtInp.value = 'Ваши средства: +' + fmtPlain(Math.abs(D));
                         debtInp.style.color = 'var(--green)';
                     } else {
                         debtInp.value = '0 ₽';
@@ -148,9 +159,9 @@
                                 if (t.toAccountId === acc.id) netFlow += t.amount;
                             }
                         });
-                        accBalanceInput.value = B - netFlow;
+                        accBalanceInput.value = roundMoney(B - netFlow);
                     } else {
-                        accBalanceInput.value = B;
+                        accBalanceInput.value = roundMoney(B);
                     }
 
                     if (originalSubmit) return originalSubmit.call(this, e);
