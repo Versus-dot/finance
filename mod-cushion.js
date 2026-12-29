@@ -1,8 +1,8 @@
 // ==========================================
-// МОДУЛЬ ПОДУШКИ БЕЗОПАСНОСТИ (mod-cushion.js) v5
+// МОДУЛЬ ПОДУШКИ БЕЗОПАСНОСТИ (mod-cushion.js) v6
 // ==========================================
 (function() {
-    console.log("✅ Модуль Подушки безопасности (mod-cushion.js) v5 загружен");
+    console.log("✅ Модуль Подушки безопасности (mod-cushion.js) v6 загружен");
 
     const styleEl = document.createElement('style');
     styleEl.innerHTML = `
@@ -257,5 +257,6 @@
                 <button class="btn-secondary btn-block" onclick="window.openCushionGoalEdit()">Изменить цель</button>
             </div>
         `);
+        window._detailReturnFn = () => window.openCushionDetails();
     };
 })();

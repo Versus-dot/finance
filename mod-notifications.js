@@ -1,8 +1,8 @@
 // ==========================================
-// МОДУЛЬ УВЕДОМЛЕНИЙ (mod-notifications.js) v11
+// МОДУЛЬ УВЕДОМЛЕНИЙ (mod-notifications.js) v12
 // ==========================================
 (function() {
-    console.log("✅ Модуль уведомлений (mod-notifications.js) v11 загружен");
+    console.log("✅ Модуль уведомлений (mod-notifications.js) v12 загружен");
 
     if (typeof S !== 'undefined') {
         if (S.settings.graceYellowDays === undefined) S.settings.graceYellowDays = 7;
@@ -89,6 +89,7 @@
         });
         html += `</div>`;
         openModal(html);
+        window._detailReturnFn = () => window.showGraceListModal();
     };
 
     // ФИКС: Сохраняем оригинальную функцию и вызываем её

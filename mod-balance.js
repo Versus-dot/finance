@@ -2,7 +2,7 @@
 // МОДУЛЬ ДЕТАЛИЗАЦИИ БАЛАНСА И КРЕДИТОВ (mod-balance.js)
 // ==========================================
 (function() {
-    console.log("✅ Модуль детализации баланса и кредитов загружен (v268)");
+    console.log("✅ Модуль детализации баланса и кредитов (mod-balance.js) v269 загружен");
 
     if (typeof S !== 'undefined') {
         if (!S.ui) S.ui = {};
@@ -115,12 +115,29 @@
     `;
     document.head.appendChild(styleEl);
 
+    function openAccountFromDetail(id) {
+        const returnFn = window._detailReturnFn;
+        if (typeof returnFn === 'function') {
+            window._detailReturnPending = returnFn;
+            try {
+                const state = Object.assign({}, history.state || {}, { __detailBack: true });
+                history.replaceState(state, '', location.href);
+            } catch (err) {
+                window._detailReturnPending = null;
+                console.error('Ошибка сохранения контекста возврата:', err);
+            }
+        } else {
+            window._detailReturnPending = null;
+        }
+        window.openAccountModal(id);
+    }
+
     document.addEventListener('click', function(e) {
         const row = e.target.closest ? e.target.closest('.detail-account-row') : null;
         if (!row) return;
         if (e.target.closest('button, a, input, select, textarea')) return;
         const id = row.dataset.accountId;
-        if (id && typeof getAcc === 'function' && getAcc(id)) window.openAccountModal(id);
+        if (id && typeof getAcc === 'function' && getAcc(id)) openAccountFromDetail(id);
     });
 
     document.addEventListener('keydown', function(e) {
@@ -129,7 +146,7 @@
         if (!row || e.target !== row) return;
         e.preventDefault();
         const id = row.dataset.accountId;
-        if (id && typeof getAcc === 'function' && getAcc(id)) window.openAccountModal(id);
+        if (id && typeof getAcc === 'function' && getAcc(id)) openAccountFromDetail(id);
     });
 
     const eyeOpen = `<svg viewBox="0 0 24 24"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>`;
@@ -247,6 +264,7 @@
             <div style="max-height: 350px; overflow-y: auto;">${listHtml}</div>
             <button class="btn-secondary btn-block" style="margin-top: 16px;" onclick="closeModal()">Понятно</button>
         `);
+        window._detailReturnFn = () => window.openTotalBalanceDetails();
     };
 
     window.openTotalDebtDetails = function() {
@@ -317,5 +335,6 @@
             <div style="max-height: 350px; overflow-y: auto;">${listHtml}</div>
             <button class="btn-secondary btn-block" style="margin-top: 16px;" onclick="closeModal()">Понятно</button>
         `);
+        window._detailReturnFn = () => window.openTotalDebtDetails();
     };
 })();

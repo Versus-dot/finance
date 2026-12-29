@@ -1,8 +1,8 @@
 // ==========================================
-// МОДУЛЬ КРУГОВОЙ ДИАГРАММЫ КАПИТАЛА (mod-chart.js) v134
+// МОДУЛЬ КРУГОВОЙ ДИАГРАММЫ КАПИТАЛА (mod-chart.js) v135
 // ==========================================
 (function() {
-    console.log("✅ Модуль круговой диаграммы (mod-chart.js) загружен (v134)");
+    console.log("✅ Модуль круговой диаграммы (mod-chart.js) загружен (v135)");
 
     let myChart = null;
     window._chartDrillDownPath = [];
@@ -455,6 +455,7 @@
             ${extraBtnHtml}
             <button class="btn-secondary btn-block" style="margin-top: 12px;" onclick="closeModal()">Закрыть</button>
         `);
+        window._detailReturnFn = () => openCategoryDetails(category);
     }
 
     window.openPortfolioBreakdown = function() {

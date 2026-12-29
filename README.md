@@ -1,4 +1,4 @@
-# 🏦 Финансовое PWA-приложение (finance) — v445
+# 🏦 Финансовое PWA-приложение (finance) — v446
 
 ## 🚨 ГЛАВНОЕ ПРАВИЛО ДЛЯ ИИ (Прочитай перед началом работы!)
 **КАЖДЫЙ НОВЫЙ ЧАТ ИИ ОБЯЗАН ОБНОВЛЯТЬ ЭТОТ ФАЙЛ (README.md) ПРИ ВНЕСЕНИИ ИЗМЕНЕНИЙ В ПРОЕКТ.**
@@ -56,10 +56,12 @@
 
 30. **Клик по счёту в списках детализации:** строки счетов в модалках «Из чего состоит долг», «Из чего состоит баланс», «Подушка безопасности», в детализации категории круговой диаграммы и в «Льготных периодах» стали кликабельными (`detail-account-row`, `data-account-id`, `role=button`, `tabindex=0`); добавлены подсказки «Нажмите на счёт, чтобы открыть его карточку», hover/active-подсветка и фокус. Делегированный обработчик в `mod-balance.js` по клику/Enter/Space вызывает `window.openAccountModal(id)`; списки выбора счетов и закрытые счета не затронуты. Изменены `mod-balance.js` (267→268), `mod-cushion.js` (4→5), `mod-chart.js` (133→134), `mod-notifications.js` (10→11), `index.html`, `sw.js` (v444→v445).
 
+31. **Возврат к списку детализации из карточки счёта:** перед открытием карточки из `.detail-account-row` сохраняется возвратный рендерер открытого списка (`window._detailReturnFn` → `_detailReturnPending`) и в текущую запись истории ставится метка `__detailBack`. При закрытии карточки (крестик, «Сохранить», «Удалить», клик по фону) или свайпе/системном «назад» popstate в `mod-ui.js` вместо выхода на главную перерисовывает исходный список из актуальных данных через `window.openModal` с временным `window._skipModalHistory` (без новой записи истории), чистит метку и оставляет список отдельным шагом: следующий назад закрывает его на главную. Зарегистрированы возвраты для долга, баланса, подушки, категории графика и льготных периодов. Обычные модалки без метки закрываются как раньше. Изменены `mod-ui.js` (214→215), `mod-balance.js` (268→269), `mod-cushion.js` (5→6), `mod-chart.js` (134→135), `mod-notifications.js` (11→12), `index.html`, `sw.js` (v445→v446).
+
 ## 🚧 Текущие задачи (To-Do)
 **Ассистент: Cline, модель DeepSeek v4-pro (1M), Plan/Act разделены.** Работа через промты (сначала архитектура, потом по слову «Погнали»).
 
-**Текущие версии:** `sw.js = finance-v445`; `style.css=185`; `index.html`: `app.js=75`, `mod-sync=278`, `search-fix=60`, `mod-stats=69`, `mod-capital-graph=8`, `mod-backups=272`, `mod-ui=214`, `mod-balance=268`, `mod-cushion=5`, `mod-analytics-widget=20`, `mod-fixes=225`, `mod-account-info=6`, `mod-account-close=1`, `mod-credit-cards=264`, `mod-input-format=2`, `mod-chart=134`, `mod-notifications=11`, `mod-tinvest-fix=18`.
+**Текущие версии:** `sw.js = finance-v446`; `style.css=185`; `index.html`: `app.js=75`, `mod-sync=278`, `search-fix=60`, `mod-stats=69`, `mod-capital-graph=8`, `mod-backups=272`, `mod-ui=215`, `mod-balance=269`, `mod-cushion=6`, `mod-analytics-widget=20`, `mod-fixes=225`, `mod-account-info=6`, `mod-account-close=1`, `mod-credit-cards=264`, `mod-input-format=2`, `mod-chart=135`, `mod-notifications=12`, `mod-tinvest-fix=18`.
 
 Открытых багов нет. Возможные улучшения (опционально):
 - сделать масштаб Y графика ещё мягче (если будет «цеплять глаз»);

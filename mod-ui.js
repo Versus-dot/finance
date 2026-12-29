@@ -1,8 +1,8 @@
 // ==========================================
-// МОДУЛЬ UI (Темы, Анимации, Меню) - mod-ui.js v214
+// МОДУЛЬ UI (Темы, Анимации, Меню) - mod-ui.js v215
 // ==========================================
 (function() {
-    console.log("✅ Модуль UI (mod-ui.js) загружен (v214)");
+    console.log("✅ Модуль UI (mod-ui.js) загружен (v215)");
 
     let lastBackPress = 0;
     let isMenuOpen = false;
@@ -78,7 +78,9 @@
             else if (history.state.menu === 'main') prevMenu = { menu: 'main' };
         }
         
-        history.pushState({ modal: true, prevMenu: prevMenu }, '', location.pathname + '#modal');
+        if (!window._skipModalHistory) {
+            history.pushState({ modal: true, prevMenu: prevMenu }, '', location.pathname + '#modal');
+        }
         
         setTimeout(() => {
             document.querySelectorAll('.modal').forEach(modal => {
@@ -126,6 +128,32 @@
                 backdrop.classList.remove('visible');
                 const content = document.getElementById('modalContent');
                 if (content) content.innerHTML = ''; 
+                window._detailReturnFn = null;
+
+                if (state.__detailBack) {
+                    const restore = window._detailReturnPending;
+                    window._detailReturnPending = null;
+                    const cleanState = Object.assign({}, state);
+                    delete cleanState.__detailBack;
+                    try {
+                        history.replaceState(cleanState, '', location.href);
+                    } catch (err) {
+                        console.error('Ошибка очистки состояния возврата:', err);
+                    }
+                    if (typeof restore === 'function') {
+                        isMenuOpen = false;
+                        window._skipModalHistory = true;
+                        try {
+                            restore();
+                        } catch (err) {
+                            console.error('Ошибка возврата к списку детализации:', err);
+                        } finally {
+                            window._skipModalHistory = false;
+                        }
+                        if (backdrop) backdrop.classList.add('visible');
+                        return;
+                    }
+                }
                 
                 if (state.menu === 'sub2') {
                     isMenuOpen = true;
