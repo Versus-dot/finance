@@ -1,4 +1,4 @@
-# 🏦 Финансовое PWA-приложение (finance) — v441
+# 🏦 Финансовое PWA-приложение (finance) — v442
 
 ## 🚨 ГЛАВНОЕ ПРАВИЛО ДЛЯ ИИ (Прочитай перед началом работы!)
 **КАЖДЫЙ НОВЫЙ ЧАТ ИИ ОБЯЗАН ОБНОВЛЯТЬ ЭТОТ ФАЙЛ (README.md) ПРИ ВНЕСЕНИИ ИЗМЕНЕНИЙ В ПРОЕКТ.**
@@ -48,10 +48,12 @@
 
 26. **Фильтр по группе банка:** заголовки банков и подбанков в модальном фильтре счетов стали кликабельными (`role="button"`, Enter/Space). Клик по банку ставит `window.txAccFilter = 'bank:<id>'` и фильтрует операции по всем активным счетам этого банка и его подбанков; клик по подбанку — только по его счетам. Кнопка фильтра показывает `🏦 Банк · все счета` и количество счетов, выбранная группа подсвечена. `getTxBankFilterAccountIds(bankId)` собирает id счётов по дереву банков через `filterAccountsForDisplay` и исключает закрытые. `search-fix.js` поддерживает `bank:`-фильтр по `accountId` или `toAccountId`. Изменены `mod-account-info.js` (4→5), `search-fix.js` (59→60), `index.html`, `sw.js` (v440→v441).
 
+27. **Скругление выбранных строк:** `.acc-option` получил `border-radius: 14px` — синяя подсветка выбранного пункта («Все счета», «Закрытые счета», счёт в фильтре/форме операции/цели и в карточке счёта) теперь со скруглёнными углами. Радиус заголовков банков/подбанков в фильтре приведён к тем же 14 px. Изменены `style.css` (184→185), `mod-account-info.js` (5→6), `index.html`, `sw.js` (v441→v442).
+
 ## 🚧 Текущие задачи (To-Do)
 **Ассистент: Cline, модель DeepSeek v4-pro (1M), Plan/Act разделены.** Работа через промты (сначала архитектура, потом по слову «Погнали»).
 
-**Текущие версии:** `sw.js = finance-v441`; `index.html`: `app.js=75`, `mod-sync=278`, `search-fix=60`, `mod-stats=69`, `mod-capital-graph=8`, `mod-backups=272`, `mod-ui=214`, `mod-balance=267`, `mod-analytics-widget=20`, `mod-fixes=225`, `mod-account-info=5`, `mod-account-close=1`, `mod-chart=133`, `mod-tinvest-fix=18`.
+**Текущие версии:** `sw.js = finance-v442`; `style.css=185`; `index.html`: `app.js=75`, `mod-sync=278`, `search-fix=60`, `mod-stats=69`, `mod-capital-graph=8`, `mod-backups=272`, `mod-ui=214`, `mod-balance=267`, `mod-analytics-widget=20`, `mod-fixes=225`, `mod-account-info=6`, `mod-account-close=1`, `mod-chart=133`, `mod-tinvest-fix=18`.
 
 Открытых багов нет. Возможные улучшения (опционально):
 - сделать масштаб Y графика ещё мягче (если будет «цеплять глаз»);

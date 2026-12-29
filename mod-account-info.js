@@ -1,8 +1,8 @@
 // ==========================================
-// МОДУЛЬ КОНТЕКСТА СЧЁТА В ВЫБОРЕ (mod-account-info.js) v5
+// МОДУЛЬ КОНТЕКСТА СЧЁТА В ВЫБОРЕ (mod-account-info.js) v6
 // ==========================================
 (function() {
-    console.log("✅ Модуль информации о счёте в списках выбора загружен (v5)");
+    console.log("✅ Модуль информации о счёте в списках выбора загружен (v6)");
 
     const styleEl = document.createElement('style');
     styleEl.innerHTML = `
@@ -43,7 +43,7 @@
             gap: 10px;
             min-height: 34px;
             padding: 8px 10px;
-            border-radius: 10px;
+            border-radius: 14px;
             background: var(--card2);
             color: var(--text);
             cursor: pointer;

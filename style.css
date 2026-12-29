@@ -263,7 +263,7 @@ input[type="date"]{color-scheme:dark}:root[data-theme="light"] input[type="date"
 .search-input::before{content:'🔍';position:absolute;left:16px;top:50%;transform:translateY(-50%);font-size:16px;pointer-events:none;opacity:0.6}
 .custom-select-btn{width:100%;text-align:left;padding:14px 16px;background:var(--card2);border:1px solid var(--border);border-radius:14px;color:var(--text);font-size:15px;display:flex;justify-content:space-between;align-items:center;cursor:pointer;transition:border-color 0.2s}
 .custom-select-btn:focus{border-color:var(--accent)}
-.acc-option{padding:14px 16px;border-bottom:1px solid var(--border);display:flex;justify-content:space-between;align-items:center;cursor:pointer;transition:background 0.2s}
+.acc-option{padding:14px 16px;border-bottom:1px solid var(--border);border-radius:14px;display:flex;justify-content:space-between;align-items:center;cursor:pointer;transition:background 0.2s}
 .acc-option:active{background:var(--card2)}
 .acc-option .info{display:flex;flex-direction:column;gap:6px;align-items:flex-start}
 .bank-badge{font-size:11px;padding:4px 8px;border-radius:6px;font-weight:700;display:inline-block}
