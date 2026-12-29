@@ -1,8 +1,63 @@
 // ==========================================
-// МОДУЛЬ ЗАКРЫТИЯ СЧЕТОВ (mod-account-close.js) v1
+// МОДУЛЬ ЗАКРЫТИЯ СЧЕТОВ (mod-account-close.js) v2
 // ==========================================
 (function() {
-    console.log("✅ Модуль закрытия счетов загружен (v1)");
+    console.log("✅ Модуль закрытия счетов загружен (v2)");
+
+    const styleEl = document.createElement('style');
+    styleEl.textContent = `
+        .account-more-actions {
+            margin-top: 10px;
+            padding-top: 8px;
+            border-top: 1px solid var(--border);
+        }
+        .account-more-actions > summary {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+            padding: 8px 4px;
+            list-style: none;
+            cursor: pointer;
+            color: var(--muted);
+            font-size: 12px;
+            font-weight: 600;
+            text-align: center;
+            border-radius: 10px;
+            user-select: none;
+            transition: background 0.2s, color 0.2s;
+        }
+        .account-more-actions > summary::-webkit-details-marker { display: none; }
+        .account-more-actions > summary::after { content: '▾'; font-size: 10px; }
+        .account-more-actions[open] > summary::after { content: '▴'; }
+        .account-more-actions > summary:hover { color: var(--text); background: var(--card2); }
+        .account-more-actions-body {
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+            margin-top: 8px;
+        }
+        .account-more-action {
+            width: 100%;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            padding: 8px 12px;
+            border: 1px solid rgba(239, 68, 68, 0.25);
+            border-radius: 10px;
+            background: transparent;
+            color: var(--red);
+            font-size: 12px;
+            font-weight: 600;
+            text-align: left;
+            cursor: pointer;
+            transition: background 0.2s, border-color 0.2s;
+        }
+        .account-more-action:hover { background: rgba(239, 68, 68, 0.1); }
+        .account-more-action--delete { background: rgba(239, 68, 68, 0.08); }
+        .account-more-action--delete:hover { background: rgba(239, 68, 68, 0.16); }
+    `;
+    document.head.appendChild(styleEl);
 
     function closeDateFromHistory(acc) {
         const dates = S.transactions
@@ -64,6 +119,13 @@
         toast('Счёт закрыт');
     };
 
+    window.confirmDeleteAccount = function(id) {
+        const acc = getAcc(id);
+        if (!acc) return;
+        if (!confirm(`Удалить счёт «${acc.name}»?\n\nСчёт будет удалён. Сразу после удаления действие можно отменить кнопкой «Отменить».`)) return;
+        if (typeof window.deleteAccount === 'function') window.deleteAccount(id);
+    };
+
     window.openClosedAccountsModal = function() {
         const closed = S.accounts
             .filter(a => a.closedAt)
@@ -113,9 +175,23 @@
             const form = document.getElementById('accForm');
             if (acc && form) {
                 const submitBtn = form.querySelector('button[type="submit"]');
-                const closeBtnHtml = `<button type="button" id="closeAccountBtn" class="btn-secondary btn-block" style="margin-top:8px; color:var(--red); border-color:rgba(239,68,68,0.45);" onclick="window.closeAccount('${acc.id}')">🔒 Закрыть счёт</button>`;
-                if (submitBtn) submitBtn.insertAdjacentHTML('afterend', closeBtnHtml);
-                else form.insertAdjacentHTML('beforeend', closeBtnHtml);
+                const oldCloseBtn = document.getElementById('closeAccountBtn');
+                if (oldCloseBtn) oldCloseBtn.remove();
+                Array.from(form.querySelectorAll('button')).forEach(btn => {
+                    if ((btn.getAttribute('onclick') || '').includes('deleteAccount(')) btn.remove();
+                });
+
+                const moreActions = document.createElement('details');
+                moreActions.id = 'accountMoreActions';
+                moreActions.className = 'account-more-actions';
+                moreActions.innerHTML = `
+                    <summary>⋯ Дополнительные действия</summary>
+                    <div class="account-more-actions-body">
+                        <button type="button" id="closeAccountBtn" class="account-more-action" onclick="window.closeAccount('${acc.id}')">🔒 Закрыть счёт</button>
+                        <button type="button" id="deleteAccountBtn" class="account-more-action account-more-action--delete" onclick="window.confirmDeleteAccount('${acc.id}')">🗑 Удалить счёт</button>
+                    </div>`;
+                if (submitBtn) submitBtn.insertAdjacentElement('afterend', moreActions);
+                else form.appendChild(moreActions);
             }
             return result;
         };
