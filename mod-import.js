@@ -1,5 +1,5 @@
 (function() {
-    console.log("✅ Модуль импорта Excel (mod-import.js) v4 загружен");
+    console.log("✅ Модуль импорта Excel (mod-import.js) v5 загружен");
 
     function getImportExcelButtonHtml(acc, extraStyle = '') {
         return `<button type="button" class="btn-secondary" style="${extraStyle}" onclick="window.openImportExcelModal('${acc.id}')">📥 Импорт Excel</button>`;
@@ -7,35 +7,6 @@
 
     function getTInvestSyncButtonHtml(extraStyle = '') {
         return `<button type="button" class="btn-secondary" style="${extraStyle}" onclick="closeModal(); if(typeof window.syncTInvest === 'function') window.syncTInvest(false);">🔄 API Синхр.</button>`;
-    }
-
-    function placeCreditImportActions(acc, attempts = 0) {
-        if (window._currentDraftId && window._currentDraftId !== acc.id) return;
-        const form = document.getElementById('accForm');
-        const ccUI = document.getElementById('ccCustomUI');
-        if (!form || !ccUI) {
-            if (attempts < 20) setTimeout(() => placeCreditImportActions(acc, attempts + 1), 50);
-            return;
-        }
-        const grace = document.getElementById('accGracePeriod')?.closest('.form-group');
-        if (!grace || !grace.parentNode) return;
-
-        const side = document.createElement('div');
-        side.className = 'credit-import-side';
-        side.style.cssText = 'display:flex; flex-direction:column; gap:8px;';
-        grace.parentNode.insertBefore(side, grace);
-        grace.style.marginBottom = '0';
-        side.appendChild(grace);
-
-        const group = document.createElement('div');
-        group.className = 'form-group';
-        group.style.marginBottom = '0';
-        const btnStyle = 'width:100%; padding:12px 14px; font-size:13px;';
-        const buttons = [];
-        if (acc.tinvestId) buttons.push(getTInvestSyncButtonHtml(btnStyle));
-        buttons.push(getImportExcelButtonHtml(acc, btnStyle));
-        group.innerHTML = `<label>Импорт операций</label><div style="display:flex; flex-direction:column; gap:8px;">${buttons.join('')}</div>`;
-        side.appendChild(group);
     }
 
     const origOpenAccountModal = window.openAccountModal;
@@ -49,14 +20,9 @@
         const form = document.getElementById('accForm');
         if (!form) return;
 
-        if (acc.type === 'credit') {
-            setTimeout(() => placeCreditImportActions(acc), 70);
-            return;
-        }
-
         const actions = document.createElement('div');
         actions.className = 'account-import-actions';
-        actions.style.cssText = 'display:flex; flex-wrap:wrap; gap:8px; justify-content:flex-end; margin-bottom:10px;';
+        actions.style.cssText = 'display:flex; flex-wrap:wrap; gap:8px; justify-content:flex-start; margin-bottom:12px;';
         const btnStyle = 'padding:8px 12px; font-size:12px;';
         const buttons = [];
         if (acc.tinvestId) buttons.push(getTInvestSyncButtonHtml(btnStyle));

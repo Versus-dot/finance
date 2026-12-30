@@ -1,8 +1,8 @@
 // ==========================================
-// МОДУЛЬ КРЕДИТНЫХ КАРТ (mod-credit-cards.js) v12
+// МОДУЛЬ КРЕДИТНЫХ КАРТ (mod-credit-cards.js) v13
 // ==========================================
 (function() {
-    console.log("✅ Модуль кредитных карт (mod-credit-cards.js) v12 загружен");
+    console.log("✅ Модуль кредитных карт (mod-credit-cards.js) v13 загружен");
 
     const moneyInputValue = value => {
         if (typeof window.formatMoneyInputValue === 'function') return window.formatMoneyInputValue(value);
@@ -56,7 +56,6 @@
                 // ДЛЯ КРЕДИТОК: скрываем старое, показываем новое
                 if (accBalanceGroup) accBalanceGroup.style.display = 'none'; 
                 if (currencyGroup) currencyGroup.style.display = 'none';
-                if (topBalanceBlock) topBalanceBlock.style.display = 'none'; 
                 
                 creditFields.style.display = 'block';
                 buildUI();
@@ -118,6 +117,11 @@
                 const limitInp = document.getElementById('ccLimitInput');
                 const balInp = document.getElementById('ccBalanceInput');
                 const debtInp = document.getElementById('ccDebtInput');
+
+                if (acc) {
+                    const balanceGroup = balInp.closest('.form-group');
+                    if (balanceGroup) balanceGroup.style.display = 'none';
+                }
 
                 function updateDebtUI() {
                     const L = parseFloat(limitInp.value) || 0;
