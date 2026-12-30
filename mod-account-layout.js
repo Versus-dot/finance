@@ -1,8 +1,8 @@
 // ==========================================
-// ЕДИНАЯ КАРТОЧКА СЧЁТА (mod-account-layout.js) v1
+// ЕДИНАЯ КАРТОЧКА СЧЁТА (mod-account-layout.js) v2
 // ==========================================
 (function() {
-    console.log("✅ Модуль единой карточки счёта (mod-account-layout.js) v1 загружен");
+    console.log("✅ Модуль единой карточки счёта (mod-account-layout.js) v2 загружен");
 
     const styleEl = document.createElement('style');
     styleEl.textContent = `
@@ -74,7 +74,10 @@
         const topBalanceBlock = reconcileBtn ? reconcileBtn.closest('div[style*="background:var(--card2)"]') : null;
         if (topBalanceBlock) {
             topBalanceBlock.style.display = 'flex';
-            const label = topBalanceBlock.querySelector('div > div');
+            const label = Array.from(topBalanceBlock.querySelectorAll('div')).find(el =>
+                el.children.length === 0 &&
+                (el.textContent.trim() === 'Доступный остаток' || el.textContent.trim() === 'Текущий баланс')
+            );
             if (label && (label.textContent.includes('Доступный остаток') || label.textContent.includes('Текущий баланс'))) {
                 label.textContent = 'Текущий баланс';
             }

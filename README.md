@@ -1,4 +1,4 @@
-# 🏦 Финансовое PWA-приложение (finance) — v450
+# 🏦 Финансовое PWA-приложение (finance) — v451
 
 ## 🚨 ГЛАВНОЕ ПРАВИЛО ДЛЯ ИИ (Прочитай перед началом работы!)
 **КАЖДЫЙ НОВЫЙ ЧАТ ИИ ОБЯЗАН ОБНОВЛЯТЬ ЭТОТ ФАЙЛ (README.md) ПРИ ВНЕСЕНИИ ИЗМЕНЕНИЙ В ПРОЕКТ.**
@@ -66,10 +66,12 @@
 
 35. **Единый вид карточки счёта + История операций:** новый `mod-account-layout.js` (v1) после открытия карточки ставит «Банк / Платформа» и «Тип» в один `.form-row` (50/50), «Название счёта» оставляет под ним; блок «Текущий баланс» всегда первый (включая кредитки; подпись «Доступный остаток» заменена на «Текущий баланс»). Под балансом — единая компактная строка `.account-top-actions`: «📜 История операций» (у всех существующих счетов), «Начислить %» (если тип поддерживает), «🔄 API Синхр.» (если есть `tinvestId`) и «📥 Импорт Excel» (всегда). Для этого `mod-credit-cards.js` показывает верхний баланс и для кредиток (дублирующее поле «Текущий баланс» в `ccCustomUI` скрыто у существующих счетов; у нового счёта остаётся), а `mod-import.js` больше не делает отдельное размещение для кредиток. `window.openAccountHistory(accId)` выставляет `txAccFilter=accId`, сбрасывает тип/поиск/даты, закрывает карточку без возврата к списку детализации и через `setActiveTab('transactions')` открывает вкладку «Операции» с уже выбранным счётом и всей историей; поля поиска и дат очищаются. Изменены `mod-credit-cards.js` (264→265), `mod-import.js` (4→5), добавлен `mod-account-layout.js` (v1), `index.html`, `sw.js` (v449→v450).
 
+36. **Фикс суммы в блоке «Текущий баланс» после v450:** `querySelector('div > div')` находил внешний div-обёртку с подписью и суммой, и установка его `textContent` стирала сумму. Теперь подпись ищется как leaf-элемент без дочерних div с текстом «Доступный остаток»/«Текущий баланс», заменяется только её текст; сумма (`fmt(accValue(acc))`) остаётся. Изменены `mod-account-layout.js` (v1→2), `index.html`, `sw.js` (v450→v451).
+
 ## 🚧 Текущие задачи (To-Do)
 **Ассистент: Cline, модель DeepSeek v4-pro (1M), Plan/Act разделены.** Работа через промты (сначала архитектура, потом по слову «Погнали»).
 
-**Текущие версии:** `sw.js = finance-v450`; `style.css=185`; `index.html`: `app.js=75`, `mod-sync=278`, `search-fix=60`, `mod-stats=69`, `mod-capital-graph=8`, `mod-backups=272`, `mod-ui=216`, `mod-security=264`, `mod-balance=269`, `mod-cushion=6`, `mod-analytics-widget=20`, `mod-fixes=225`, `mod-account-info=6`, `mod-account-close=2`, `mod-credit-cards=265`, `mod-account-layout=1`, `mod-input-format=2`, `mod-chart=135`, `mod-import=5`, `mod-notifications=13`, `mod-tinvest-fix=18`.
+**Текущие версии:** `sw.js = finance-v451`; `style.css=185`; `index.html`: `app.js=75`, `mod-sync=278`, `search-fix=60`, `mod-stats=69`, `mod-capital-graph=8`, `mod-backups=272`, `mod-ui=216`, `mod-security=264`, `mod-balance=269`, `mod-cushion=6`, `mod-analytics-widget=20`, `mod-fixes=225`, `mod-account-info=6`, `mod-account-close=2`, `mod-credit-cards=265`, `mod-account-layout=2`, `mod-input-format=2`, `mod-chart=135`, `mod-import=5`, `mod-notifications=13`, `mod-tinvest-fix=18`.
 
 Открытых багов нет. Возможные улучшения (опционально):
 - сделать масштаб Y графика ещё мягче (если будет «цеплять глаз»);
