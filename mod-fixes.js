@@ -1,8 +1,8 @@
 // ==========================================
-// МОДУЛЬ ФИКСОВ (mod-fixes.js) v225
+// МОДУЛЬ ФИКСОВ (mod-fixes.js) v226
 // ==========================================
 (function() {
-    console.log("✅ Модуль фиксов (mod-fixes.js) v225 загружен");
+    console.log("✅ Модуль фиксов (mod-fixes.js) v226 загружен");
 
     if (typeof S !== 'undefined') {
         if (!S.meta) S.meta = { deletedIds: [] };
@@ -240,7 +240,11 @@
         return totals;
     };
     
-    setTimeout(() => { if (typeof renderAll === 'function') renderAll(); }, 100);
+    function initialRenderAfterModules() {
+        setTimeout(() => { if (typeof renderAll === 'function') renderAll(); }, 0);
+    }
+    if (document.readyState === 'complete') initialRenderAfterModules();
+    else window.addEventListener('load', initialRenderAfterModules, { once: true });
 
     const prevRenderTransactions = window.renderTransactions; 
     window.renderTransactions = function() { 

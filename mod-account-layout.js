@@ -1,8 +1,8 @@
 // ==========================================
-// ЕДИНАЯ КАРТОЧКА СЧЁТА (mod-account-layout.js) v2
+// ЕДИНАЯ КАРТОЧКА СЧЁТА (mod-account-layout.js) v3
 // ==========================================
 (function() {
-    console.log("✅ Модуль единой карточки счёта (mod-account-layout.js) v2 загружен");
+    console.log("✅ Модуль единой карточки счёта (mod-account-layout.js) v3 загружен");
 
     const styleEl = document.createElement('style');
     styleEl.textContent = `
@@ -11,12 +11,17 @@
     `;
     document.head.appendChild(styleEl);
 
-    function clearTransactionFilterInputs() {
-        ['txSearchInp', 'txDateStart', 'txDateEnd'].forEach(id => {
-            const el = document.getElementById(id);
-            if (el) el.value = '';
-        });
+    function syncTransactionFilterInputs() {
+        const search = document.getElementById('txSearchInp');
+        if (search) search.value = txSearch;
+        const start = document.getElementById('txDateStart');
+        if (start) start.value = txDateStart;
+        const end = document.getElementById('txDateEnd');
+        if (end) end.value = txDateEnd;
     }
+
+    // По умолчанию «Операции» показывают только уже совершённые операции.
+    if (typeof txDateEnd !== 'undefined' && !txDateEnd) txDateEnd = today();
 
     window.openAccountHistory = function(accId) {
         const acc = getAcc(accId);
@@ -26,7 +31,7 @@
         txFilter = 'all';
         txSearch = '';
         txDateStart = '';
-        txDateEnd = '';
+        txDateEnd = today();
         window._detailReturnPending = null;
 
         if (typeof closeModal === 'function') closeModal();
@@ -40,7 +45,7 @@
                 return;
             }
             if (typeof window.setActiveTab === 'function') window.setActiveTab('transactions');
-            clearTransactionFilterInputs();
+            syncTransactionFilterInputs();
         };
         setTimeout(openOperations, 30);
     };

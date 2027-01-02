@@ -1,4 +1,4 @@
-# 🏦 Финансовое PWA-приложение (finance) — v452
+# 🏦 Финансовое PWA-приложение (finance) — v455
 
 ## 🚨 ГЛАВНОЕ ПРАВИЛО ДЛЯ ИИ (Прочитай перед началом работы!)
 **КАЖДЫЙ НОВЫЙ ЧАТ ИИ ОБЯЗАН ОБНОВЛЯТЬ ЭТОТ ФАЙЛ (README.md) ПРИ ВНЕСЕНИИ ИЗМЕНЕНИЙ В ПРОЕКТ.**
@@ -70,10 +70,16 @@
 
 37. **Время операции и сортировка по нему:** в операциях теперь хранится `time` (`HH:MM`); форма операции получила поле «Время» рядом с датой (дата и время одной строкой, сумма на всю ширину; для новой — текущее время, для старой — сохранённое, можно очистить). `mod-tx-time.js` (v1) оборачивает `openTxModal` и после успешного сохранения/редактирования записывает `tx.time`, затем сохраняет; для `openAccrueInterestModal` и `openReconcileModal` новые автооперации получают текущее время. T-Invest-синхронизация пишет `time` из `op.date`. Сортировка в `search-fix.js`: дата по убыванию → `time` по убыванию → `id`; операции без времени в конце своего дня. В списке время выводится в meta-строке перед категорией/счётом (и участвует в поиске). Изменены `search-fix.js` (60→61), `mod-tinvest-fix.js` (18→19), добавлен `mod-tx-time.js` (v1), `index.html`, `sw.js` (v451→v452).
 
+38. **Фильтр будущих операций по умолчанию:** при загрузке, если `txDateEnd` пуст, ставится сегодняшняя дата (`today()`); вкладка «Операции» по умолчанию показывает только даты ≤ сегодня, без будущих записей (например, «Связь» 31.01.2027/29.01.2027 больше не сверху). `openAccountHistory` также ставит `txDateEnd = today()` вместо пустой строки. `syncTransactionFilterInputs()` после перехода синхронизирует поля поиска/дат с глобальными `txSearch/txDateStart/txDateEnd`, не стирая дату окончания. Пользователь может вручную изменить/очистить дату в поле «По дату», чтобы увидеть будущие операции. Изменены `mod-account-layout.js` (v2→3), `index.html`, `sw.js` (v452→v453).
+
+39. **Фикс гонки загрузки `window.getTrendHtml`:** таймер `mod-fixes` мог вызвать `renderAll()` до загрузки `mod-analytics-widget.js`, а `renderStats()` обращался к `window.getTrendHtml` — из-за этого разваливался рендер главной. `mod-stats.js` теперь сам публикует `window.getTrendHtml = getTrendHtml` сразу после определения (до запуска таймеров); позже analytics-widget переопределяет её той же реализацией. Версии `mod-stats.js` (69→70), `index.html`, `sw.js` (453→454).
+
+40. **Убран гоночный первый рендер:** `mod-fixes.js` больше не запускает `renderAll` по `setTimeout(100)` (мог сработать до загрузки поздних модулей). Теперь первый общий рендер выполняется после `window.load` (или сразу, если страница уже `complete`); к этому моменту загружены все `mod-*.js`, включая analytics-widget и `mod-account-layout` с датой по умолчанию. В сочетании с фиксом `window.getTrendHtml` из п.39 это убирает TypeError и гарантирует полный рендер главной. Изменены `mod-fixes.js` (225→226), `index.html`, `sw.js` (v454→v455).
+
 ## 🚧 Текущие задачи (To-Do)
 **Ассистент: Cline, модель DeepSeek v4-pro (1M), Plan/Act разделены.** Работа через промты (сначала архитектура, потом по слову «Погнали»).
 
-**Текущие версии:** `sw.js = finance-v452`; `style.css=185`; `index.html`: `app.js=75`, `mod-sync=278`, `search-fix=61`, `mod-stats=69`, `mod-capital-graph=8`, `mod-backups=272`, `mod-ui=216`, `mod-security=264`, `mod-balance=269`, `mod-cushion=6`, `mod-analytics-widget=20`, `mod-fixes=225`, `mod-account-info=6`, `mod-account-close=2`, `mod-credit-cards=265`, `mod-account-layout=2`, `mod-input-format=2`, `mod-tx-time=1`, `mod-chart=135`, `mod-import=5`, `mod-notifications=13`, `mod-tinvest-fix=19`.
+**Текущие версии:** `sw.js = finance-v455`; `style.css=185`; `index.html`: `app.js=75`, `mod-sync=278`, `search-fix=61`, `mod-stats=70`, `mod-capital-graph=8`, `mod-backups=272`, `mod-ui=216`, `mod-security=264`, `mod-balance=269`, `mod-cushion=6`, `mod-analytics-widget=20`, `mod-fixes=226`, `mod-account-info=6`, `mod-account-close=2`, `mod-credit-cards=265`, `mod-account-layout=3`, `mod-input-format=2`, `mod-tx-time=1`, `mod-chart=135`, `mod-import=5`, `mod-notifications=13`, `mod-tinvest-fix=19`.
 
 Открытых багов нет. Возможные улучшения (опционально):
 - сделать масштаб Y графика ещё мягче (если будет «цеплять глаз»);

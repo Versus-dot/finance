@@ -1,8 +1,8 @@
 // ==========================================
-// МОДУЛЬ СТАТИСТИКИ (mod-stats.js) v69
+// МОДУЛЬ СТАТИСТИКИ (mod-stats.js) v70
 // ==========================================
 (function() {
-    console.log("✅ Модуль Статистики (mod-stats.js) v69 загружен");
+    console.log("✅ Модуль Статистики (mod-stats.js) v70 загружен");
 
     window._statsPeriod = window._statsPeriod || 'month';
     window._statsStart = window._statsStart || null;
@@ -311,6 +311,8 @@
         let colorClass = (isUp && isGoodWhenUp) ? 'up-good' : (!isUp && !isGoodWhenUp) ? 'down-good' : (isUp && !isGoodWhenUp) ? 'up-bad' : 'down-bad';
         return `<div class="trend ${colorClass}">${isUp ? '↑' : '↓'} ${formatPercent(delta)}</div>`;
     }
+    // renderStats может вызваться из renderAll до загрузки mod-analytics-widget.
+    window.getTrendHtml = getTrendHtml;
 
     function generateTablePeriods() {
         const periods = [];
