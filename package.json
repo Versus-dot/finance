@@ -4,7 +4,7 @@
   "description": "Finance app (updated)",
   "main": "app.js",
   "scripts": {
-    "test": "node tests/capital-history.test.cjs",
+    "test": "node tests/capital-history.test.cjs && node tests/report-defaults.test.cjs",
     "backup": "xcopy . ..\\\\finance_backup\\\\finance_backup_%date:~-4,4%-%date:~3,2%-%date:~0,2%_%time:~0,2%-%time:~3,2%-%time:~6,2% /E /H /C /I /Y",
     "lint": "eslint . --ext .js --ignore-path .eslintignore",
     "git-push": "git add . && git commit -m \"Auto backup: %date% %time%\" && git push"

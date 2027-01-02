@@ -1,15 +1,17 @@
 // ==========================================
-// МОДУЛЬ СТАТИСТИКИ (mod-stats.js) v71
+// МОДУЛЬ СТАТИСТИКИ (mod-stats.js) v72
 // ==========================================
 (function() {
-    console.log("✅ Модуль Статистики (mod-stats.js) v71 загружен");
+    console.log("✅ Модуль Статистики (mod-stats.js) v72 загружен");
 
     window._statsPeriod = window._statsPeriod || 'month';
     window._statsStart = window._statsStart || null;
     window._statsEnd = window._statsEnd || null;
     window._statsTableGroup = window._statsTableGroup || 'month';
-    window._statsTablePeriod = window._statsTablePeriod || '1y';
-    window._statsSelectedRows = window._statsSelectedRows || [];
+    // По умолчанию конструктор показывает график капитала за весь период.
+    // Это именно стартовое состояние: после «Сбросить всё» массив остаётся пустым.
+    window._statsTablePeriod = window._statsTablePeriod || 'all';
+    window._statsSelectedRows = window._statsSelectedRows || ['capital'];
     
     if (!window._statsUI) {
         window._statsUI = {
@@ -673,6 +675,20 @@
         return total;
     }
 
+    // Таблица не показывает ведущие пустые месяцы: начинаем с первого периода,
+    // в котором есть хотя бы одно ненулевое значение отображаемых строк.
+    // Смотрим именно результаты отчёта, а не даты исходных операций: например,
+    // старые служебные переводы с нулевым итогом не должны удлинять начало таблицы.
+    function filterLeadingEmptyReportPeriods(periods, rows) {
+        const hasReportValue = value => typeof value === 'number' &&
+            Number.isFinite(value) && Math.abs(value) >= 0.01;
+        const firstContentIndex = periods.findIndex(period => {
+            const monthsArr = period.months ? period.months : [period.dateStr];
+            return rows.some(row => row.key && hasReportValue(calcTableRow(row.key, monthsArr)));
+        });
+        return firstContentIndex > 0 ? periods.slice(firstContentIndex) : periods;
+    }
+
     function renderStatsFlowList(type, moves) {
         const isSavings = type === 'saved';
         const total = moves.reduce((sum, m) => sum + m.delta, 0);
@@ -875,7 +891,7 @@
             snapHTML = '<div class="empty">Нет снимков</div>';
         }
 
-        const periods = generateTablePeriods();
+        const allReportPeriods = generateTablePeriods();
         
         // ДИНАМИЧЕСКИЕ СТРОКИ — строгая иерархия (первый совпавший критерий побеждает)
         const dynamicCushionRows = [];
@@ -1000,6 +1016,8 @@
             { key: 'debt', label: 'Долги', indent: 1, color: COLORS.debt },
             ...(window._statsUI.spoilers.debt ? [] : dynamicDebtRows)
         ];
+
+        const periods = filterLeadingEmptyReportPeriods(allReportPeriods, rows);
 
         // ФИКС: Убран table-layout: fixed, добавлены min-width для колонок
         let topScrollbarHtml = `<div id="stats-top-scroll" style="overflow-x:auto; overflow-y:hidden; border-radius:12px; margin-bottom: 4px; display:none;"><div id="stats-top-scroll-inner" style="height:1px;"></div></div>`;
