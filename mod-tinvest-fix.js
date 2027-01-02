@@ -1,8 +1,8 @@
 // ==========================================
-// ФИКС Т-ИНВЕСТА И СТАТИСТИКИ (mod-tinvest-fix.js) v19
+// ФИКС Т-ИНВЕСТА И СТАТИСТИКИ (mod-tinvest-fix.js) v20
 // ==========================================
 (function() {
-    console.log("✅ Модуль фиксов Т-Инвеста (mod-tinvest-fix.js) v19 загружен");
+    console.log("✅ Модуль фиксов Т-Инвеста (mod-tinvest-fix.js) v20 загружен");
 
     const styleEl = document.createElement('style');
     styleEl.textContent = `
@@ -107,6 +107,7 @@
 
             for (const apiAcc of accData.accounts) {
                 if (apiAcc.status !== 'ACCOUNT_STATUS_OPEN') continue;
+                const isDfaAccount = apiAcc.type === 'ACCOUNT_TYPE_DFA';
 
                 let localAcc = S.accounts.find(a => a.tinvestId === apiAcc.id);
                 if (!localAcc) {
@@ -120,12 +121,16 @@
                     createdCount++;
                 }
 
-                toast(`⏳ Запрашиваем операции (${apiAcc.name || 'Брокерский'})...`);
+                if (isDfaAccount) {
+                    console.info(`Т-Инвест: пропускаем загрузку операций для счёта «${apiAcc.name || 'Цифровой счёт'}» — старый API операций его не поддерживает.`);
+                } else {
+                    toast(`⏳ Запрашиваем операции (${apiAcc.name || 'Брокерский'})...`);
+                }
                 
                 let allOps = [];
 
                 try {
-                    if (fetchAll) {
+                    if (!isDfaAccount && fetchAll) {
                         const curYear = new Date().getFullYear();
                         for (let y = 2020; y <= curYear; y++) {
                             toast(`⏳ Загрузка (${apiAcc.name || 'Счет'}) за ${y} год...`);
@@ -144,7 +149,7 @@
                             // Пауза, чтобы не превысить лимиты API
                             await new Promise(r => setTimeout(r, 300));
                         }
-                    } else {
+                    } else if (!isDfaAccount) {
                         const now = new Date();
                         let yFrom = new Date(now.getFullYear(), 0, 1).toISOString();
                         let yTo = now.toISOString();
@@ -219,8 +224,11 @@
                     const portRes = await fetch(PROXY, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'tinvest_portfolio', token: token, accountId: apiAcc.id }) });
                     const portData = await portRes.json();
                     
-                    if (portData && portData.totalAmountPortfolio) {
-                        const totalRub = qv(portData.totalAmountPortfolio);
+                    // У цифрового счёта (ACCOUNT_TYPE_DFA) обычного totalAmountPortfolio нет:
+                    // стоимость приходит в totalAmountDfa, а старый API операций отвечает 404.
+                    const portfolioTotal = portData && (isDfaAccount ? portData.totalAmountDfa : portData.totalAmountPortfolio);
+                    if (portData && portfolioTotal) {
+                        const totalRub = qv(portfolioTotal);
                         
                         recalculateBalances(); 
                         const balanceWithNewTxs = accValue(localAcc);
@@ -232,13 +240,15 @@
                             syncedCount++;
                         }
 
-                        localAcc.portfolioBreakdown = {
-                            stocks: qv(portData.totalAmountShares),
-                            bonds: qv(portData.totalAmountBonds),
-                            etf: qv(portData.totalAmountEtf),
-                            cash: qv(portData.totalAmountCurrencies),
-                            futures: qv(portData.totalAmountFutures)
-                        };
+                        if (!isDfaAccount) {
+                            localAcc.portfolioBreakdown = {
+                                stocks: qv(portData.totalAmountShares),
+                                bonds: qv(portData.totalAmountBonds),
+                                etf: qv(portData.totalAmountEtf),
+                                cash: qv(portData.totalAmountCurrencies),
+                                futures: qv(portData.totalAmountFutures)
+                            };
+                        }
                     }
                 } catch (e) { console.warn('Ошибка портфеля', e); }
             }

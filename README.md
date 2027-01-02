@@ -1,4 +1,4 @@
-# 🏦 Финансовое PWA-приложение (finance) — v456
+# 🏦 Финансовое PWA-приложение (finance) — v457
 
 ## 🚨 ГЛАВНОЕ ПРАВИЛО ДЛЯ ИИ (Прочитай перед началом работы!)
 **КАЖДЫЙ НОВЫЙ ЧАТ ИИ ОБЯЗАН ОБНОВЛЯТЬ ЭТОТ ФАЙЛ (README.md) ПРИ ВНЕСЕНИИ ИЗМЕНЕНИЙ В ПРОЕКТ.**
@@ -78,10 +78,12 @@
 
 41. **Сверка детализации баланса:** `openTotalBalanceDetails()` обнулял вклад счетов с `isTransit`, хотя `computeTotals()` их учитывает. Из-за этого «Black Premium» с балансом −169,00 ₽ входил в итог 1 587,86 ₽, но не показывался в списке: две видимые строки давали 1 501,00 + 255,86 = 1 756,86 ₽. Теперь в детализации скрываются только счета с `ignoreBalance` (и нулевые вклады после хеджа); транзитность по-прежнему исключает счёт только из накоплений, но не из общего баланса. Строки детализации: 1 501,00 + 255,86 − 169,00 = 1 587,86 ₽. Изменены `mod-balance.js` (269→270), `index.html`, `sw.js` (v455→v456).
 
+42. **Синхронизация цифрового счёта Т-Инвест:** Т-Инвест отдаёт четвёртый открытый счёт с типом `ACCOUNT_TYPE_DFA` («Цифровой счет»), но старый метод операций для него отвечает 404 `Account not found`, а стоимость портфеля приходит в `totalAmountDfa` вместо `totalAmountPortfolio`. Теперь для DFA-счёта не запрашиваются операции (этот API его не поддерживает), а текущий баланс синхронизируется по `totalAmountDfa`. Обычные счета обрабатываются как раньше. Изменены `mod-tinvest-fix.js` (19→20), `index.html`, `sw.js` (v456→v457).
+
 ## 🚧 Текущие задачи (To-Do)
 **Ассистент: Cline, модель DeepSeek v4-pro (1M), Plan/Act разделены.** Работа через промты (сначала архитектура, потом по слову «Погнали»).
 
-**Текущие версии:** `sw.js = finance-v456`; `style.css=185`; `index.html`: `app.js=75`, `mod-sync=278`, `search-fix=61`, `mod-stats=70`, `mod-capital-graph=8`, `mod-backups=272`, `mod-ui=216`, `mod-security=264`, `mod-balance=270`, `mod-cushion=6`, `mod-analytics-widget=20`, `mod-fixes=226`, `mod-account-info=6`, `mod-account-close=2`, `mod-credit-cards=265`, `mod-account-layout=3`, `mod-input-format=2`, `mod-tx-time=1`, `mod-chart=135`, `mod-import=5`, `mod-notifications=13`, `mod-tinvest-fix=19`.
+**Текущие версии:** `sw.js = finance-v457`; `style.css=185`; `index.html`: `app.js=75`, `mod-sync=278`, `search-fix=61`, `mod-stats=70`, `mod-capital-graph=8`, `mod-backups=272`, `mod-ui=216`, `mod-security=264`, `mod-balance=270`, `mod-cushion=6`, `mod-analytics-widget=20`, `mod-fixes=226`, `mod-account-info=6`, `mod-account-close=2`, `mod-credit-cards=265`, `mod-account-layout=3`, `mod-input-format=2`, `mod-tx-time=1`, `mod-chart=135`, `mod-import=5`, `mod-notifications=13`, `mod-tinvest-fix=20`.
 
 Открытых багов нет. Возможные улучшения (опционально):
 - сделать масштаб Y графика ещё мягче (если будет «цеплять глаз»);
