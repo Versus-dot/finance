@@ -122,6 +122,32 @@ test('старый снимок без состава не придумывае�
   close(s.__historyTest.getHistoricalValue('savings', '2026-12'), 500);
 });
 
+test('старый снимок отдаёт единственному счёту ПДС сохранённый итог группы', () => {
+  const state = baseState({
+    accounts: [{ id: 'pds', name: 'ПДС', type: 'pds', balance: 573114.98, initialBalance: 0, openedAt: '2024-01-01', archived: false }],
+    snapshots: [
+      { date: '2026-11-30', total: 1850374.27, breakdown: { cushion: 45538.66, pds: 573114.98, stocks: 1271230.96, savings: 155048.63, crypto: 0, debt: 194558.96 } },
+      { date: '2026-12-31', total: 1551534.95, breakdown: { cushion: 44076.27, pds: 573114.98, stocks: 1247542.06, savings: 1501, crypto: 0, debt: 314699.36 } }
+    ]
+  });
+  const s = makeSandbox(state);
+  close(s.__historyTest.getHistoricalValue('pds_acc_pds', '2026-11'), 573114.98);
+  close(s.__historyTest.getHistoricalValue('pds_acc_pds', '2026-12'), 573114.98);
+});
+
+test('старый снимок не распределяет ПДС между несколькими счетами', () => {
+  const state = baseState({
+    accounts: [
+      { id: 'pds-1', name: 'ПДС 1', type: 'pds', balance: 300, initialBalance: 0, openedAt: '2024-01-01', archived: false },
+      { id: 'pds-2', name: 'ПДС 2', type: 'pds', balance: 200, initialBalance: 0, openedAt: '2024-01-01', archived: false }
+    ],
+    snapshots: [{ date: '2026-12-31', total: 500, breakdown: { cushion: 0, pds: 500, stocks: 0, savings: 0, crypto: 0, debt: 0 } }]
+  });
+  const s = makeSandbox(state);
+  assert.equal(s.__historyTest.getHistoricalValue('pds_acc_pds-1', '2026-12'), null);
+  assert.equal(s.__historyTest.getHistoricalValue('pds_acc_pds-2', '2026-12'), null);
+});
+
 test('новый снимок отдаёт подробности по счетам из своего состава', () => {
   const state = baseState({
     accounts: [

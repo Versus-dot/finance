@@ -1,8 +1,8 @@
 // ==========================================
-// МОДУЛЬ СТАТИСТИКИ (mod-stats.js) v72
+// МОДУЛЬ СТАТИСТИКИ (mod-stats.js) v73
 // ==========================================
 (function() {
-    console.log("✅ Модуль Статистики (mod-stats.js) v72 загружен");
+    console.log("✅ Модуль Статистики (mod-stats.js) v73 загружен");
 
     window._statsPeriod = window._statsPeriod || 'month';
     window._statsStart = window._statsStart || null;
@@ -418,6 +418,7 @@
             },
             // null = старый снимок без состава. В этом случае подробности по
             // счетам не показываем: восстановить их точно задним числом нельзя.
+            // Исключение — единственный счёт ПДС: итог группы однозначно его.
             composition: Array.isArray(snap.composition) ? snap.composition : null
         };
     }
@@ -588,7 +589,18 @@
             const kind = row.split('_acc_')[0];
             const accId = row.split('_acc_')[1];
             if (!getAcc(accId)) return null;
-            if (!Array.isArray(point.composition)) return null;
+            if (!Array.isArray(point.composition)) {
+                // В старых снимках есть только итог группы, без состава. Если
+                // это единственный счёт ПДС, итог группы относится именно к нему,
+                // поэтому показываем его в детальной строке. Сам снимок не меняем.
+                if (kind === 'pds') {
+                    const pdsAccounts = (S.accounts || []).filter(a => a && a.type === 'pds');
+                    if (pdsAccounts.length === 1 && pdsAccounts[0].id === accId) {
+                        return _histNum(point.values.pds);
+                    }
+                }
+                return null;
+            }
 
             const partSum = group => point.composition
                 .filter(x => x && x.accountId === accId && x.group === group)
