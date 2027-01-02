@@ -1,4 +1,4 @@
-# 🏦 Финансовое PWA-приложение (finance) — v451
+# 🏦 Финансовое PWA-приложение (finance) — v452
 
 ## 🚨 ГЛАВНОЕ ПРАВИЛО ДЛЯ ИИ (Прочитай перед началом работы!)
 **КАЖДЫЙ НОВЫЙ ЧАТ ИИ ОБЯЗАН ОБНОВЛЯТЬ ЭТОТ ФАЙЛ (README.md) ПРИ ВНЕСЕНИИ ИЗМЕНЕНИЙ В ПРОЕКТ.**
@@ -68,10 +68,12 @@
 
 36. **Фикс суммы в блоке «Текущий баланс» после v450:** `querySelector('div > div')` находил внешний div-обёртку с подписью и суммой, и установка его `textContent` стирала сумму. Теперь подпись ищется как leaf-элемент без дочерних div с текстом «Доступный остаток»/«Текущий баланс», заменяется только её текст; сумма (`fmt(accValue(acc))`) остаётся. Изменены `mod-account-layout.js` (v1→2), `index.html`, `sw.js` (v450→v451).
 
+37. **Время операции и сортировка по нему:** в операциях теперь хранится `time` (`HH:MM`); форма операции получила поле «Время» рядом с датой (дата и время одной строкой, сумма на всю ширину; для новой — текущее время, для старой — сохранённое, можно очистить). `mod-tx-time.js` (v1) оборачивает `openTxModal` и после успешного сохранения/редактирования записывает `tx.time`, затем сохраняет; для `openAccrueInterestModal` и `openReconcileModal` новые автооперации получают текущее время. T-Invest-синхронизация пишет `time` из `op.date`. Сортировка в `search-fix.js`: дата по убыванию → `time` по убыванию → `id`; операции без времени в конце своего дня. В списке время выводится в meta-строке перед категорией/счётом (и участвует в поиске). Изменены `search-fix.js` (60→61), `mod-tinvest-fix.js` (18→19), добавлен `mod-tx-time.js` (v1), `index.html`, `sw.js` (v451→v452).
+
 ## 🚧 Текущие задачи (To-Do)
 **Ассистент: Cline, модель DeepSeek v4-pro (1M), Plan/Act разделены.** Работа через промты (сначала архитектура, потом по слову «Погнали»).
 
-**Текущие версии:** `sw.js = finance-v451`; `style.css=185`; `index.html`: `app.js=75`, `mod-sync=278`, `search-fix=60`, `mod-stats=69`, `mod-capital-graph=8`, `mod-backups=272`, `mod-ui=216`, `mod-security=264`, `mod-balance=269`, `mod-cushion=6`, `mod-analytics-widget=20`, `mod-fixes=225`, `mod-account-info=6`, `mod-account-close=2`, `mod-credit-cards=265`, `mod-account-layout=2`, `mod-input-format=2`, `mod-chart=135`, `mod-import=5`, `mod-notifications=13`, `mod-tinvest-fix=18`.
+**Текущие версии:** `sw.js = finance-v452`; `style.css=185`; `index.html`: `app.js=75`, `mod-sync=278`, `search-fix=61`, `mod-stats=69`, `mod-capital-graph=8`, `mod-backups=272`, `mod-ui=216`, `mod-security=264`, `mod-balance=269`, `mod-cushion=6`, `mod-analytics-widget=20`, `mod-fixes=225`, `mod-account-info=6`, `mod-account-close=2`, `mod-credit-cards=265`, `mod-account-layout=2`, `mod-input-format=2`, `mod-tx-time=1`, `mod-chart=135`, `mod-import=5`, `mod-notifications=13`, `mod-tinvest-fix=19`.
 
 Открытых багов нет. Возможные улучшения (опционально):
 - сделать масштаб Y графика ещё мягче (если будет «цеплять глаз»);

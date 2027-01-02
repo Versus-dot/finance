@@ -1,4 +1,4 @@
-const CACHE = 'finance-v451';
+const CACHE = 'finance-v452';
 const ASSETS = [
   './',
   './index.html',
@@ -30,7 +30,8 @@ const ASSETS = [
   './mod-account-info.js',
   './mod-account-close.js',
   './mod-input-format.js',
-  './mod-account-layout.js'
+  './mod-account-layout.js',
+  './mod-tx-time.js'
 ];
 
 self.addEventListener('install', e => {

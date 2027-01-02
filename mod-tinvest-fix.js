@@ -1,8 +1,8 @@
 // ==========================================
-// ФИКС Т-ИНВЕСТА И СТАТИСТИКИ (mod-tinvest-fix.js) v18
+// ФИКС Т-ИНВЕСТА И СТАТИСТИКИ (mod-tinvest-fix.js) v19
 // ==========================================
 (function() {
-    console.log("✅ Модуль фиксов Т-Инвеста (mod-tinvest-fix.js) v18 загружен");
+    console.log("✅ Модуль фиксов Т-Инвеста (mod-tinvest-fix.js) v19 загружен");
 
     const styleEl = document.createElement('style');
     styleEl.textContent = `
@@ -170,6 +170,7 @@
                         const amount = Math.abs(qv(op.payment));
                         const d = new Date(op.date);
                         const dateStr = d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+                        const timeStr = String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
                         
                         let type = null, catId = null, note = '', toAccId = null, fromAccId = null;
                         
@@ -200,6 +201,7 @@
                             type: type,
                             amount: amount,
                             date: dateStr,
+                            time: timeStr,
                             categoryId: catId,
                             accountId: type === 'transfer' ? fromAccId : localAcc.id,
                             toAccountId: type === 'transfer' ? toAccId : null,

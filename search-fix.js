@@ -1,5 +1,5 @@
 // ==========================================
-// Умный поиск и фикс курсора (v60) - search-fix.js
+// Умный поиск и фикс курсора (v61) - search-fix.js
 // ==========================================
 
 window.renderTransactions = function() {
@@ -52,7 +52,11 @@ window.renderTransactions = function() {
     }
 
     // 2. Фильтруем данные
-    let list = [...S.transactions].sort((a, b) => b.date.localeCompare(a.date) || b.id.localeCompare(a.id));
+    let list = [...S.transactions].sort((a, b) =>
+        b.date.localeCompare(a.date) ||
+        String(b.time || '').localeCompare(String(a.time || '')) ||
+        b.id.localeCompare(a.id)
+    );
     if (txFilter !== 'all') list = list.filter(t => t.type === txFilter);
 
     if (window.txAccFilter && window.txAccFilter !== 'all') {
@@ -91,6 +95,7 @@ window.renderTransactions = function() {
                 accType,
                 String(t.amount),
                 t.date,
+                t.time || '',
                 t.type === 'income' ? 'доход' : t.type === 'expense' ? 'расход' : t.type === 'transfer' ? 'перевод' : 'долг'
             ].join(' ').toLowerCase();
 
@@ -142,8 +147,9 @@ function renderTxItem(t){
     }
 
     // ФИКС: Добавляем стили для игнорируемых операций
+    if (t.time) meta = t.time + (meta ? ' · ' + meta : '');
     const ignoreStyle = t.ignoreInStats ? 'opacity: 0.4; filter: grayscale(100%);' : '';
 
     return `<div class="tx-item" style="${ignoreStyle}" onclick="openTxModal('${t.id}')"><div class="icon ${cls}">${icon}</div><div class="body"><div class="title">${esc(title)}</div><div class="meta">${esc(meta)}${t.note?' · '+esc(t.note):''}</div></div><div class="amount ${cls}">${sign}${fmt(amount)}</div></div>`;
 }
-console.log('✅ Умный поиск (v60) загружен');
+console.log('✅ Умный поиск (v61) загружен');
