@@ -2,7 +2,7 @@
 // МОДУЛЬ ДЕТАЛИЗАЦИИ БАЛАНСА И КРЕДИТОВ (mod-balance.js)
 // ==========================================
 (function() {
-    console.log("✅ Модуль детализации баланса и кредитов (mod-balance.js) v269 загружен");
+    console.log("✅ Модуль детализации баланса и кредитов (mod-balance.js) v270 загружен");
 
     if (typeof S !== 'undefined') {
         if (!S.ui) S.ui = {};
@@ -220,7 +220,9 @@
                     }
                 }
             }
-            if (a.ignoreBalance || a.isTransit) contribution = 0;
+            // Транзитный счёт не считается накоплением, но остаётся частью общего баланса.
+            // В детализации скрываем только то, что действительно исключено из computeTotals.
+            if (a.ignoreBalance) contribution = 0;
             if (Math.abs(contribution) > 0.01) displayAccs.push({ acc: a, val: contribution });
         });
         
