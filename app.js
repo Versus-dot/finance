@@ -117,7 +117,18 @@ function classifyTransfer(f,t){
     if(fT && !tT) return 'withdraw';
     return 'ignore';
 }
-function recalculateBalances(){S.accounts.forEach(a=>a.balance=a.initialBalance||0);S.transactions.forEach(t=>{if(t.type==='income'){const a=getAcc(t.accountId);if(a)a.balance+=t.amount;}else if(t.type==='expense'){const a=getAcc(t.accountId);if(a)a.balance-=t.amount;}else if(t.type==='transfer'){const f=getAcc(t.accountId);const to=getAcc(t.toAccountId);if(f)f.balance-=t.amount;if(to)to.balance+=t.amount;}else if(t.type==='debt'){const a=getAcc(t.accountId);if(t.debtType==='lent'||t.debtType==='repaid'){if(a)a.balance-=t.amount;}else if(t.debtType==='borrowed'||t.debtType==='returned'){if(a)a.balance+=t.amount;}}});
+function applyBalanceAdjustments(acc){
+    if(!acc || !Array.isArray(acc.balanceAdjustments)) return;
+    acc.balanceAdjustments.forEach(adj=>{
+        if(!adj || (adj.date && adj.date>today())) return;
+        const amount=Number(adj.amount);
+        if(Number.isFinite(amount)) acc.balance+=amount;
+    });
+}
+function recalculateBalances(){
+    S.accounts.forEach(a=>a.balance=a.initialBalance||0);
+    S.transactions.forEach(t=>{if(t.type==='income'){const a=getAcc(t.accountId);if(a)a.balance+=t.amount;}else if(t.type==='expense'){const a=getAcc(t.accountId);if(a)a.balance-=t.amount;}else if(t.type==='transfer'){const f=getAcc(t.accountId);const to=getAcc(t.toAccountId);if(f)f.balance-=t.amount;if(to)to.balance+=t.amount;}else if(t.type==='debt'){const a=getAcc(t.accountId);if(t.debtType==='lent'||t.debtType==='repaid'){if(a)a.balance-=t.amount;}else if(t.debtType==='borrowed'||t.debtType==='returned'){if(a)a.balance+=t.amount;}}});
+    S.accounts.forEach(applyBalanceAdjustments);
     // Автоочистка хеджа, если кредит полностью погашен
     S.accounts.forEach(a => {
         if (a.hedgeFor) {
@@ -378,7 +389,7 @@ function openReconcileModal(accId){
     if(!acc)return;
     const currentBal=accValue(acc);
     const isCredit=acc.type==='credit';
-    openModal(`<div class="modal-header"><h2>Корректировка баланса</h2><button class="btn-icon" onclick="openAccountModal('${accId}')">✕</button></div><form id="reconcileForm"><div class="form-group"><label>Фактический баланс на сегодня</label><input id="recNewBal" type="number" step="0.01" value="${currentBal}" required></div><div class="form-group"><label style="display:flex;align-items:center;cursor:pointer;"><input type="checkbox" id="recCreateTx" style="width:auto;margin-right:8px;"> Создать операцию (учесть в статистике)</label><div style="font-size:11px;color:var(--muted);margin-top:4px;">Если галочка снята, баланс просто исправится без создания записи в ленте.</div></div><button type="submit" class="btn-primary btn-block">Применить</button></form>`);
+    openModal(`<div class="modal-header"><h2>Корректировка баланса</h2><button class="btn-icon" onclick="openAccountModal('${accId}')">✕</button></div><form id="reconcileForm"><div class="form-group"><label>Фактический баланс на сегодня</label><input id="recNewBal" type="number" step="0.01" value="${currentBal}" required></div><div class="form-group"><label style="display:flex;align-items:center;cursor:pointer;"><input type="checkbox" id="recCreateTx" style="width:auto;margin-right:8px;"> Создать операцию (учесть в статистике)</label><div style="font-size:11px;color:var(--muted);margin-top:4px;">Если галочка снята, с сегодняшнего дня изменится только баланс. Записи в ленте и статистике не будет; в прошлые месяцы корректировка не переносится.</div></div><button type="submit" class="btn-primary btn-block">Применить</button></form>`);
     $('reconcileForm').onsubmit=(e)=>{
         e.preventDefault();
         const newBal=parseFloat($('recNewBal').value)||0;
@@ -386,7 +397,11 @@ function openReconcileModal(accId){
         if(diff===0){toast('Баланс совпадает');return;}
         const createTx=$('recCreateTx').checked;
         if(!createTx){
-            acc.initialBalance=(acc.initialBalance||0)+diff;
+            // Не меняем initialBalance: он участвует в расчёте прошлых месяцев.
+            // Храним датированную корректировку, которую учитывают текущий
+            // пересчёт и история только начиная с её даты.
+            if(!Array.isArray(acc.balanceAdjustments)) acc.balanceAdjustments=[];
+            acc.balanceAdjustments.push({id:uid(),date:today(),amount:diff,createdAt:Date.now(),note:'Корректировка баланса без операции'});
         }else{
             let txType=diff>0?'income':'expense';
             if(isCredit)txType=diff>0?'expense':'income';

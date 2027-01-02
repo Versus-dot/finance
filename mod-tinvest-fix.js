@@ -1,8 +1,8 @@
 // ==========================================
-// ФИКС Т-ИНВЕСТА И СТАТИСТИКИ (mod-tinvest-fix.js) v20
+// ФИКС Т-ИНВЕСТА И СТАТИСТИКИ (mod-tinvest-fix.js) v21
 // ==========================================
 (function() {
-    console.log("✅ Модуль фиксов Т-Инвеста (mod-tinvest-fix.js) v20 загружен");
+    console.log("✅ Модуль фиксов Т-Инвеста (mod-tinvest-fix.js) v21 загружен");
 
     const styleEl = document.createElement('style');
     styleEl.textContent = `
@@ -43,6 +43,7 @@
                 }
             }
         });
+        if (typeof applyBalanceAdjustments === 'function') S.accounts.forEach(applyBalanceAdjustments);
     };
 
     window.wipeTransactionHistory = async function() {

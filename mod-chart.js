@@ -1,8 +1,8 @@
 // ==========================================
-// МОДУЛЬ КРУГОВОЙ ДИАГРАММЫ КАПИТАЛА (mod-chart.js) v135
+// МОДУЛЬ КРУГОВОЙ ДИАГРАММЫ КАПИТАЛА (mod-chart.js) v136
 // ==========================================
 (function() {
-    console.log("✅ Модуль круговой диаграммы (mod-chart.js) загружен (v135)");
+    console.log("✅ Модуль круговой диаграммы (mod-chart.js) загружен (v136)");
 
     let myChart = null;
     window._chartDrillDownPath = [];
@@ -59,13 +59,17 @@
                 stocks: c.investments,
                 savings: c.savings,
                 crypto: c.crypto,
+                other: c.other,
                 debt: c.debt
             },
+            composition: Array.isArray(c.composition) ? c.composition : [],
             _updatedAt: Date.now()
         };
         const idx = S.snapshots.findIndex(s => s.date === fresh.date);
         const approxEqual = (a, b) => Math.abs((Number(a) || 0) - (Number(b) || 0)) < 0.005;
-        const fields = ['cushion', 'pds', 'stocks', 'savings', 'crypto', 'debt'];
+        const fields = ['cushion', 'pds', 'stocks', 'savings', 'crypto', 'other', 'debt'];
+        const compositionSame = (a, b) => Array.isArray(a) && Array.isArray(b) && a.length === b.length &&
+            a.every((x, i) => x && b[i] && x.accountId === b[i].accountId && x.group === b[i].group && approxEqual(x.amount, b[i].amount));
 
         if (idx === -1) {
             S.snapshots.push(fresh);
@@ -76,7 +80,8 @@
         const existing = S.snapshots[idx];
         const dataSame = approxEqual(existing.total, fresh.total) &&
             existing.breakdown &&
-            fields.every(k => existing.breakdown[k] !== undefined && approxEqual(existing.breakdown[k], fresh.breakdown[k]));
+            fields.every(k => existing.breakdown[k] !== undefined && approxEqual(existing.breakdown[k], fresh.breakdown[k])) &&
+            compositionSame(existing.composition, fresh.composition);
 
         if (dataSame) {
             if (!existing._updatedAt) {
@@ -123,7 +128,7 @@
         const dateStr = today();
         if (S.snapshots.some(s => s.date === dateStr)) return;
         
-        const c = window.getCustomCapital ? window.getCustomCapital() : { net: 0, cushion:0, pds:0, investments:0, savings:0, crypto:0, debt:0 };
+        const c = window.getCustomCapital ? window.getCustomCapital() : { net: 0, cushion:0, pds:0, investments:0, savings:0, crypto:0, other:0, debt:0 };
         S.snapshots.push({ 
             date: dateStr, 
             total: c.net,
@@ -134,8 +139,10 @@
                 stocks: c.investments,
                 savings: c.savings,
                 crypto: c.crypto,
+                other: c.other,
                 debt: c.debt
-            }
+            },
+            composition: Array.isArray(c.composition) ? c.composition : []
         });
         if (typeof save === 'function') save(false);
     };

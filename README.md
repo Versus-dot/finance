@@ -1,4 +1,4 @@
-# 🏦 Финансовое PWA-приложение (finance) — v457
+# 🏦 Финансовое PWA-приложение (finance) — v458
 
 ## 🚨 ГЛАВНОЕ ПРАВИЛО ДЛЯ ИИ (Прочитай перед началом работы!)
 **КАЖДЫЙ НОВЫЙ ЧАТ ИИ ОБЯЗАН ОБНОВЛЯТЬ ЭТОТ ФАЙЛ (README.md) ПРИ ВНЕСЕНИИ ИЗМЕНЕНИЙ В ПРОЕКТ.**
@@ -80,10 +80,12 @@
 
 42. **Синхронизация цифрового счёта Т-Инвест:** Т-Инвест отдаёт четвёртый открытый счёт с типом `ACCOUNT_TYPE_DFA` («Цифровой счет»), но старый метод операций для него отвечает 404 `Account not found`, а стоимость портфеля приходит в `totalAmountDfa` вместо `totalAmountPortfolio`. Теперь для DFA-счёта не запрашиваются операции (этот API его не поддерживает), а текущий баланс синхронизируется по `totalAmountDfa`. Обычные счета обрабатываются как раньше. Изменены `mod-tinvest-fix.js` (19→20), `index.html`, `sw.js` (v456→v457).
 
+43. **История капитала — из снимков, независимо от флага «Транзитный»:** для завершённого месяца строки `Капитал`, `Подушка`, `ПДС`, `Фондовый рынок`, `Накопления`, `Долги` берутся из последнего снимка этого месяца (его `total` и `breakdown`), текущий месяц — живой `getCustomCapital()`, а не обход `isTransit` в старой формуле. Для месяцев без снимка оставлен только исправленный расчёт по операциям: `isHistory` не меняет баланс, `ignoreInStats` не исключает операцию из баланса (только из аналитики), хедж не считается вторым активом, `portfolioHistory` имеет приоритет; такие ячейки помечаются `≈`. Ноябрь теперь `1 850 374,27 ₽` (было `1 949 532,56`), декабрь `1 551 534,95 ₽` (было `1 992 000,59`), текущий капитал остался `1 567 167,50 ₽`; подстроки сходятся с итогом. Старые снимки не перезаписываются; новые получают `composition` (вклад каждого счёта) и `other`, поэтому подробности по счетам из снимка доступны только для снимков новой версии. «Скорректировать» без создания операции больше не меняет `initialBalance` задним числом, а добавляет датированную запись в `acc.balanceAdjustments`, которую учитывают `recalculateBalances()` (основной и Т-Инвест) и исторический fallback. Убран дубль счетов `inCushion` из подстрок накоплений. Добавлены автономные тесты `tests/capital-history.test.cjs` (`npm test`). Изменены `app.js` (75→76), `mod-analytics-widget.js` (20→21), `mod-stats.js` (70→71), `mod-chart.js` (135→136), `mod-tinvest-fix.js` (20→21), `index.html`, `sw.js` (v457→v458).
+
 ## 🚧 Текущие задачи (To-Do)
 **Ассистент: Cline, модель DeepSeek v4-pro (1M), Plan/Act разделены.** Работа через промты (сначала архитектура, потом по слову «Погнали»).
 
-**Текущие версии:** `sw.js = finance-v457`; `style.css=185`; `index.html`: `app.js=75`, `mod-sync=278`, `search-fix=61`, `mod-stats=70`, `mod-capital-graph=8`, `mod-backups=272`, `mod-ui=216`, `mod-security=264`, `mod-balance=270`, `mod-cushion=6`, `mod-analytics-widget=20`, `mod-fixes=226`, `mod-account-info=6`, `mod-account-close=2`, `mod-credit-cards=265`, `mod-account-layout=3`, `mod-input-format=2`, `mod-tx-time=1`, `mod-chart=135`, `mod-import=5`, `mod-notifications=13`, `mod-tinvest-fix=20`.
+**Текущие версии:** `sw.js = finance-v458`; `style.css=185`; `index.html`: `app.js=76`, `mod-sync=278`, `search-fix=61`, `mod-stats=71`, `mod-capital-graph=8`, `mod-backups=272`, `mod-ui=216`, `mod-security=264`, `mod-balance=270`, `mod-cushion=6`, `mod-analytics-widget=21`, `mod-fixes=226`, `mod-account-info=6`, `mod-account-close=2`, `mod-credit-cards=265`, `mod-account-layout=3`, `mod-input-format=2`, `mod-tx-time=1`, `mod-chart=136`, `mod-import=5`, `mod-notifications=13`, `mod-tinvest-fix=21`.
 
 Открытых багов нет. Возможные улучшения (опционально):
 - сделать масштаб Y графика ещё мягче (если будет «цеплять глаз»);

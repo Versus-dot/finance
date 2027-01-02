@@ -1,8 +1,8 @@
 // ==========================================
-// МОДУЛЬ СТАТИСТИКИ (mod-stats.js) v70
+// МОДУЛЬ СТАТИСТИКИ (mod-stats.js) v71
 // ==========================================
 (function() {
-    console.log("✅ Модуль Статистики (mod-stats.js) v70 загружен");
+    console.log("✅ Модуль Статистики (mod-stats.js) v71 загружен");
 
     window._statsPeriod = window._statsPeriod || 'month';
     window._statsStart = window._statsStart || null;
@@ -75,8 +75,10 @@
                         stocks: c.investments,
                         savings: c.savings,
                         crypto: c.crypto,
+                        other: c.other,
                         debt: c.debt
-                    }
+                    },
+                    composition: Array.isArray(c.composition) ? c.composition : []
                 });
                 if (typeof save === 'function') save();
                 if (typeof window.renderStats === 'function') window.renderStats();
@@ -156,7 +158,7 @@
         invest_total: 'Чистый поток в инвестиции за период: пополнения минус выводы. Переводы внутри инвестиционных счетов не учитываются.',
         fcf: 'Доходы минус Расходы. Столько денег осталось у тебя в этом месяце до распределения по накопительным и инвестиционным счетам.',
         rate: 'Процент от активного дохода, который ты смог отложить и инвестировать. Формула: (Отложено + Инвестировано) / Активный доход * 100. Значение выше 100% означает, что ты инвестировал больше, чем заработал (использовал старые накопления).',
-        capital: 'Чистая стоимость всех твоих активов (накопления + инвестиции + подушка) минус все долги.',
+        capital: 'Чистая стоимость всех твоих активов (накопления + инвестиции + подушка) минус все долги. Завершённый месяц берётся из последнего снимка этого месяца; ≈ означает расчёт по операциям, потому что снимка за месяц нет.',
         cushion: 'Резервный фонд на случай непредвиденных ситуаций.',
         pds: 'Программа долгосрочных сбережений.',
         stocks: 'Стоимость портфеля на брокерских счетах и ИИС.',
@@ -374,364 +376,238 @@
         }
     }
 
-    function getHistoricalValue(row, targetMonthStr) {
-        const targetEnd = targetMonthStr + '-31';
+    // ===== История капитала =====
+    // Балансовые строки берутся из одного источника:
+    // 1) текущий месяц — живой getCustomCapital();
+    // 2) завершённый месяц со снимком — сохранённые total/breakdown;
+    // 3) месяц без снимка — расчёт по операциям (помечается как оценка в таблице).
+    // Старый расчёт не использовать: он включал isHistory, пропускал ignoreInStats
+    // и повторно учитывал хеджированные счета.
 
-        // Обработка конкретных счетов (cushion, pds, stocks, savings, debt)
-        if (row.includes('_acc_')) {
-            const accId = row.split('_acc_')[1];
-            const acc = getAcc(accId);
-            if (!acc || acc.isTransit || (acc.archived && !acc.closedAt)) return null;
-            if (!isAccountActiveInMonth(acc, targetMonthStr)) return 0;
+    function _histNum(value) {
+        const n = Number(value);
+        return Number.isFinite(n) ? n : 0;
+    }
 
-            // Проверяем portfolioHistory из Excel
-            if (acc.portfolioHistory && acc.portfolioHistory[targetEnd] !== undefined) {
-                return acc.portfolioHistory[targetEnd];
+    function getMonthSnapshotForHistory(monthStr) {
+        const list = (S.snapshots || []).filter(s =>
+            s && typeof s.date === 'string' && s.date.slice(0, 7) === monthStr
+        );
+        list.sort((a, b) => a.date.localeCompare(b.date));
+        return list.length ? list[list.length - 1] : null;
+    }
+
+    function getSnapshotHistoryPoint(snap) {
+        if (!snap || snap.total === null || snap.total === undefined || !snap.breakdown) return null;
+        const b = snap.breakdown;
+        if (![b.cushion, b.pds, b.stocks, b.savings, b.debt].every(v => Number.isFinite(Number(v)))) return null;
+        return {
+            source: 'snapshot',
+            date: snap.date,
+            values: {
+                capital: _histNum(snap.total),
+                cushion: _histNum(b.cushion),
+                pds: _histNum(b.pds),
+                stocks: _histNum(b.stocks),
+                savings: _histNum(b.savings),
+                crypto: _histNum(b.crypto),
+                other: _histNum(b.other),
+                debt: _histNum(b.debt)
+            },
+            // null = старый снимок без состава. В этом случае подробности по
+            // счетам не показываем: восстановить их точно задним числом нельзя.
+            composition: Array.isArray(snap.composition) ? snap.composition : null
+        };
+    }
+
+    function getCurrentHistoryPoint() {
+        if (typeof window.getCustomCapital !== 'function') return null;
+        const c = window.getCustomCapital();
+        if (!c) return null;
+        return {
+            source: 'current',
+            date: today(),
+            values: {
+                capital: _histNum(c.net),
+                cushion: _histNum(c.cushion),
+                pds: _histNum(c.pds),
+                stocks: _histNum(c.investments),
+                savings: _histNum(c.savings),
+                crypto: _histNum(c.crypto),
+                other: _histNum(c.other),
+                debt: _histNum(c.debt)
+            },
+            composition: Array.isArray(c.composition) ? c.composition : null
+        };
+    }
+
+    function getAccountHistoryStart(acc) {
+        if (acc.openedAt) return String(acc.openedAt).slice(0, 10);
+        let earliest = null;
+        (S.transactions || []).forEach(t => {
+            if ((t.accountId === acc.id || t.toAccountId === acc.id) && t.date) {
+                if (!earliest || t.date < earliest) earliest = t.date;
             }
+        });
+        const ph = acc.portfolioHistory || {};
+        Object.keys(ph).forEach(key => {
+            if (key && (!earliest || key < earliest)) earliest = key;
+        });
+        if (earliest) return earliest;
+        if (acc.type === 'credit') return today();
+        if (_histNum(acc.initialBalance) > 0) return '2000-01-01';
+        return today();
+    }
 
-            let startDate = acc.openedAt;
-            if (!startDate) {
-                const txs = S.transactions.filter(t => t.accountId === acc.id || t.toAccountId === acc.id);
-                if (txs.length > 0) {
-                    startDate = txs.map(t => t.date).sort()[0];
-                } else if (acc.initialBalance > 0 && acc.type !== 'credit') {
-                    startDate = '2000-01-01';
-                } else {
-                    startDate = today();
-                }
-            }
-
-            if (targetEnd < startDate) return null;
-
-            if (targetMonthStr === today().slice(0, 7) && !acc.closedAt) {
-                if (row.startsWith('debt_acc_')) {
-                    const hedgeAccs = S.accounts.filter(h => h.hedgeFor === acc.id && !h.archived);
-                    let hedgeAmount = 0;
-                    hedgeAccs.forEach(h => { hedgeAmount += accValue(h); });
-                    return Math.max(0, (acc.creditLimit || 0) - accValue(acc) - hedgeAmount);
-                }
-                return accValue(acc);
-            }
-
-            let bal = acc.tinvestId ? 0 : (acc.initialBalance || 0);
-            S.transactions.filter(t => t.date <= targetEnd && !t.ignoreInStats).forEach(t => {
-                if (t.type === 'income' && t.accountId === acc.id) bal += t.amount;
-                if (t.type === 'expense' && t.accountId === acc.id) bal -= t.amount;
-                if (t.type === 'transfer') {
-                    if (t.accountId === acc.id) bal -= t.amount;
-                    if (t.toAccountId === acc.id) bal += t.amount;
-                }
-                if (t.type === 'debt') {
-                    if (t.accountId === acc.id) {
-                        if (t.debtType === 'lent' || t.debtType === 'repaid') bal -= t.amount;
-                        if (t.debtType === 'borrowed' || t.debtType === 'returned') bal += t.amount;
-                    }
+    function getHistoricalLedgerBalance(acc, targetEnd) {
+        let bal;
+        const ph = acc.portfolioHistory || {};
+        if (ph[targetEnd] !== undefined && ph[targetEnd] !== null) {
+            bal = _histNum(ph[targetEnd]);
+        } else {
+            bal = acc.tinvestId ? 0 : _histNum(acc.initialBalance);
+            // ignoreInStats влияет только на потоки/аналитику. На сам баланс
+            // влияют все операции, кроме isHistory (как в recalculateBalances).
+            (S.transactions || []).forEach(t => {
+                if (!t.date || t.date > targetEnd || t.isHistory) return;
+                if (t.type === 'income' && t.accountId === acc.id) bal += _histNum(t.amount);
+                else if (t.type === 'expense' && t.accountId === acc.id) bal -= _histNum(t.amount);
+                else if (t.type === 'transfer') {
+                    if (t.accountId === acc.id) bal -= _histNum(t.amount);
+                    if (t.toAccountId === acc.id) bal += _histNum(t.amount);
+                } else if (t.type === 'debt' && t.accountId === acc.id) {
+                    if (t.debtType === 'lent' || t.debtType === 'repaid') bal -= _histNum(t.amount);
+                    else if (t.debtType === 'borrowed' || t.debtType === 'returned') bal += _histNum(t.amount);
                 }
             });
-
-            if (row.startsWith('debt_acc_')) {
-                const hedgeAccs = S.accounts.filter(h => h.hedgeFor === acc.id && !h.isTransit && (!h.archived || h.closedAt) && isAccountActiveInMonth(h, targetMonthStr));
-                let hedgeAmount = 0;
-                hedgeAccs.forEach(h => {
-                    let hBal = h.initialBalance || 0;
-                    S.transactions.filter(t => t.date <= targetEnd && !t.ignoreInStats).forEach(t => {
-                        if (t.type === 'income' && t.accountId === h.id) hBal += t.amount;
-                        if (t.type === 'expense' && t.accountId === h.id) hBal -= t.amount;
-                        if (t.type === 'transfer') {
-                            if (t.accountId === h.id) hBal -= t.amount;
-                            if (t.toAccountId === h.id) hBal += t.amount;
-                        }
-                    });
-                    hedgeAmount += hBal;
-                });
-                return Math.max(0, (acc.creditLimit || 0) - bal - hedgeAmount);
-            }
-            if (row.startsWith('savings_acc_')) return Math.max(0, bal);
-            return bal;
         }
+        // Новые корректировки баланса — датированные записи, а не правка
+        // initialBalance. Поэтому они не переписывают месяцы до их даты.
+        (acc.balanceAdjustments || []).forEach(adj => {
+            if (adj && adj.date && String(adj.date).slice(0, 10) <= targetEnd) bal += _histNum(adj.amount);
+        });
+        return bal;
+    }
 
-        const currentMonthStr = today().slice(0, 7);
-        const c = window.getCustomCapital ? window.getCustomCapital() : null;
-        if (!c) return 0;
+    function getAssetHistoryGroup(acc) {
+        if (acc.type === 'pds') return 'pds';
+        if (['brokerage', 'iis', 'invest_kopilka'].includes(acc.type)) return 'stocks';
+        if (['deposit', 'savings', 'finu_wallet', 'debit', 'cash'].includes(acc.type)) return 'savings';
+        if (['crypto_wallet', 'crypto_exchange'].includes(acc.type)) return 'crypto';
+        return 'other';
+    }
 
-        if (targetMonthStr === currentMonthStr) {
-            if (row === 'capital') return c.net;
-            if (row === 'cushion') return c.cushion;
-            if (row === 'pds') return c.pds;
-            if (row === 'stocks') return c.investments;
-            if (row === 'savings') return c.savings;
-            if (row === 'debt') return c.debt;
-            return 0;
-        }
+    function getLedgerHistoryPoint(monthStr) {
+        const targetEnd = monthStr + '-31';
+        const activeAccounts = (S.accounts || []).filter(acc => {
+            if (!acc || (acc.archived && !acc.closedAt)) return false;
+            if (!isAccountActiveInMonth(acc, monthStr)) return false;
+            return targetEnd >= getAccountHistoryStart(acc);
+        });
+        const balances = {};
+        activeAccounts.forEach(acc => { balances[acc.id] = getHistoricalLedgerBalance(acc, targetEnd); });
 
-        // Долги считаем прямым пересчетом от кредитных лимитов с учетом хеджей
-        if (row === 'debt') {
-            let histDebt = 0;
-            let hasAnyDebt = false;
-            const creditAccs = S.accounts.filter(a => a.type === 'credit' && !a.isTransit && (!a.archived || a.closedAt) && isAccountActiveInMonth(a, targetMonthStr));
-            const hedgeAccs = S.accounts.filter(a => a.hedgeFor && !a.isTransit && (!a.archived || a.closedAt) && isAccountActiveInMonth(a, targetMonthStr));
-
-            // Считаем баланс всех хеджей на конец месяца
-            const hedgeValues = {};
-            hedgeAccs.forEach(h => {
-                let bal = h.initialBalance || 0;
-                S.transactions.filter(t => t.date <= targetEnd && !t.ignoreInStats).forEach(t => {
-                    if (t.type === 'income' && t.accountId === h.id) bal += t.amount;
-                    if (t.type === 'expense' && t.accountId === h.id) bal -= t.amount;
-                    if (t.type === 'transfer') {
-                        if (t.accountId === h.id) bal -= t.amount;
-                        if (t.toAccountId === h.id) bal += t.amount;
-                    }
-                });
-                if (!hedgeValues[h.hedgeFor]) hedgeValues[h.hedgeFor] = 0;
-                hedgeValues[h.hedgeFor] += bal;
-            });
-
-            creditAccs.forEach(a => {
-                let startDate = a.openedAt;
-                if (!startDate) {
-                    const txs = S.transactions.filter(t => t.accountId === a.id || t.toAccountId === a.id);
-                    if (txs.length > 0) {
-                        startDate = txs.map(t => t.date).sort()[0];
-                    } else {
-                        startDate = today();
-                    }
+        const hedging = !!(S.settings && S.settings.hedgingEnabled);
+        const hedgesByCard = {};
+        if (hedging) {
+            activeAccounts.forEach(h => {
+                if (h.hedgeFor && !h.inCushion) {
+                    hedgesByCard[h.hedgeFor] = (hedgesByCard[h.hedgeFor] || 0) + balances[h.id];
                 }
-                if (targetEnd < startDate) return;
+            });
+        }
 
-                hasAnyDebt = true;
-                let bal = a.initialBalance || 0;
-                S.transactions.filter(t => t.date <= targetEnd && !t.ignoreInStats).forEach(t => {
-                    if (t.type === 'income' && t.accountId === a.id) bal += t.amount;
-                    if (t.type === 'expense' && t.accountId === a.id) bal -= t.amount;
-                    if (t.type === 'transfer') {
-                        if (t.accountId === a.id) bal -= t.amount;
-                        if (t.toAccountId === a.id) bal += t.amount;
-                    }
-                });
+        const values = { capital: 0, cushion: 0, pds: 0, stocks: 0, savings: 0, crypto: 0, other: 0, debt: 0 };
+        const composition = [];
+        const addPart = (accountId, group, amount) => {
+            if (Math.abs(amount) > 0.0000001) composition.push({ accountId, group, amount });
+        };
+        let assets = 0;
 
-                const limit = a.creditLimit || 0;
-                const cardDebt = Math.max(0, limit - bal);
-                const hedgeTotal = hedgeValues[a.id] || 0;
+        activeAccounts.forEach(a => {
+            const v = balances[a.id];
+            if (a.isTransit) return; // как getCustomCapital: влияет только как хедж ниже
+            if (a.type === 'credit') {
+                const limit = _histNum(a.creditLimit);
+                const cardDebt = Math.max(0, limit - v);
+                const overpay = Math.max(0, v - limit);
+                const hedgeTotal = hedging ? (hedgesByCard[a.id] || 0) : 0;
                 const covered = Math.min(cardDebt, hedgeTotal);
-
-                histDebt += Math.max(0, cardDebt - covered);
-            });
-            return hasAnyDebt ? histDebt : null;
-        }
-
-        // ПРЯМОЙ ПЕРЕСЧЕТ: сумма всех транзакций до конца целевого месяца
-        if (row === 'capital') {
-            let total = 0;
-            let hasAny = false;
-
-            S.accounts.filter(a => !a.isTransit && (!a.archived || a.closedAt) && isAccountActiveInMonth(a, targetMonthStr)).forEach(a => {
-                // 1. Проверяем дату появления счета
-                let startDate = a.openedAt;
-                if (!startDate) {
-                    const txs = S.transactions.filter(t => t.accountId === a.id || t.toAccountId === a.id);
-                    if (txs.length > 0) {
-                        startDate = txs.map(t => t.date).sort()[0];
-                    } else if (a.type === 'credit') {
-                        // Если это кредитка и нет операций, считаем, что она появилась только сегодня (не вычитаем долг в прошлом)
-                        startDate = today();
-                    } else if (a.initialBalance > 0) {
-                        // Для остальных счетов с начальным балансом считаем старыми
-                        startDate = '2000-01-01';
-                    } else {
-                        startDate = today();
-                    }
+                const surplus = Math.max(0, hedgeTotal - cardDebt);
+                if (overpay > 0) {
+                    values.savings += overpay; assets += overpay;
+                    addPart(a.id, 'savings', overpay);
                 }
-
-                // Если на конец месяца счета еще не было — пропускаем
-                if (targetEnd < startDate) return;
-                hasAny = true;
-
-                // 2. Считаем баланс
-                let bal = 0;
-                let hasExcelData = false;
-
-                if (a.portfolioHistory && a.portfolioHistory[targetEnd] !== undefined) {
-                    bal = a.portfolioHistory[targetEnd];
-                    hasExcelData = true;
-                } else if (a.tinvestId) {
-                    bal = 0; // Для API-счетов начинаем с нуля (игнорируем initialBalance)
-                } else {
-                    bal = a.initialBalance || 0;
+                if (surplus > 0) {
+                    values.savings += surplus; assets += surplus;
+                    addPart(a.id, 'savings', surplus);
                 }
-
-                // 3. Добавляем транзакции (если нет данных из Excel)
-                if (!hasExcelData) {
-                    S.transactions.filter(t => t.date <= targetEnd && !t.ignoreInStats).forEach(t => {
-                        if (t.type === 'income' && t.accountId === a.id) bal += t.amount;
-                        if (t.type === 'expense' && t.accountId === a.id) bal -= t.amount;
-                        if (t.type === 'transfer') {
-                            if (t.accountId === a.id) bal -= t.amount;
-                            if (t.toAccountId === a.id) bal += t.amount;
-                        }
-                        if (t.type === 'debt') {
-                            if (t.accountId === a.id) {
-                                if (t.debtType === 'lent' || t.debtType === 'repaid') bal -= t.amount;
-                                if (t.debtType === 'borrowed' || t.debtType === 'returned') bal += t.amount;
-                            }
-                        }
-                    });
-                }
-
-                // 4. Вклад в капитал (для кредиток вычитаем долг с учетом хеджей)
-                if (a.type === 'credit') {
-                    const cardDebt = Math.max(0, (a.creditLimit || 0) - bal);
-                    const hedgeAccs = S.accounts.filter(h => h.hedgeFor === a.id && !h.isTransit && (!h.archived || h.closedAt) && isAccountActiveInMonth(h, targetMonthStr));
-                    let hedgeAmount = 0;
-                    hedgeAccs.forEach(h => {
-                        if (h.portfolioHistory && h.portfolioHistory[targetEnd] !== undefined) {
-                            hedgeAmount += h.portfolioHistory[targetEnd];
-                        } else {
-                            let hBal = h.tinvestId ? 0 : (h.initialBalance || 0);
-                            if (!h.tinvestId) {
-                                 S.transactions.filter(t => t.date <= targetEnd && !t.ignoreInStats).forEach(t => {
-                                    if (t.type === 'income' && t.accountId === h.id) hBal += t.amount;
-                                    if (t.type === 'expense' && t.accountId === h.id) hBal -= t.amount;
-                                    if (t.type === 'transfer') {
-                                        if (t.accountId === h.id) hBal -= t.amount;
-                                        if (t.toAccountId === h.id) hBal += t.amount;
-                                    }
-                                });
-                            }
-                            hedgeAmount += hBal;
-                        }
-                    });
-                    const covered = Math.min(cardDebt, hedgeAmount);
-                    total -= Math.max(0, cardDebt - covered); // Вычитаем долг из капитала
-                } else {
-                    total += bal;
-                }
-            });
-
-            return hasAny ? total : null;
-        }
-
-        // Для групп (pds, stocks, savings, cushion) — прямой пересчет по каждому счету
-        const rowAccounts = [];
-        if (row === 'pds') {
-            S.accounts.filter(a => !a.isTransit && (!a.archived || a.closedAt) && isAccountActiveInMonth(a, targetMonthStr) && a.type === 'pds').forEach(a => rowAccounts.push(a));
-        } else if (row === 'stocks') {
-            S.accounts.filter(a => !a.isTransit && (!a.archived || a.closedAt) && isAccountActiveInMonth(a, targetMonthStr) && ['brokerage','iis','invest_kopilka'].includes(a.type)).forEach(a => rowAccounts.push(a));
-        } else if (row === 'savings') {
-            S.accounts.filter(a => !a.isTransit && (!a.archived || a.closedAt) && isAccountActiveInMonth(a, targetMonthStr) && !a.hedgeFor && ['deposit','savings','finu_wallet','debit','cash'].includes(a.type)).forEach(a => rowAccounts.push(a));
-        } else if (row === 'cushion') {
-            S.accounts.filter(a => !a.isTransit && (!a.archived || a.closedAt) && isAccountActiveInMonth(a, targetMonthStr) && a.inCushion).forEach(a => rowAccounts.push(a));
-        }
-
-        if (rowAccounts.length === 0) return 0;
-
-        let total = 0;
-        let hasAnyAccounts = false;
-
-        rowAccounts.forEach(acc => {
-            let startDate = acc.openedAt;
-            if (!startDate) {
-                const txs = S.transactions.filter(t => t.accountId === acc.id || t.toAccountId === acc.id);
-                if (txs.length > 0) {
-                    startDate = txs.map(t => t.date).sort()[0];
-                } else if (acc.initialBalance > 0) {
-                    startDate = '2000-01-01';
-                } else {
-                    startDate = today();
-                }
-            }
-
-            if (targetEnd < startDate) return;
-
-            hasAnyAccounts = true;
-
-            // Проверяем portfolioHistory из Excel
-            let bal = 0;
-            if (acc.portfolioHistory && acc.portfolioHistory[targetEnd] !== undefined) {
-                bal = acc.portfolioHistory[targetEnd];
+                const uncovered = Math.max(0, cardDebt - covered);
+                values.debt += uncovered;
+                addPart(a.id, 'debt', uncovered);
+            } else if (a.inCushion) {
+                values.cushion += v; assets += v;
+                addPart(a.id, 'cushion', v);
+            } else if (hedging && a.hedgeFor) {
+                // Хедж не является отдельным активом: он уже уменьшил долг
+                // соответствующей кредитной карты в расчёте выше.
+                addPart(a.id, 'hedge', v);
             } else {
-                bal = acc.tinvestId ? 0 : (acc.initialBalance || 0);
-                S.transactions.filter(t => t.date <= targetEnd && !t.ignoreInStats).forEach(t => {
-                    if (t.type === 'income' && t.accountId === acc.id) bal += t.amount;
-                    if (t.type === 'expense' && t.accountId === acc.id) bal -= t.amount;
-                    if (t.type === 'transfer') {
-                        if (t.accountId === acc.id) bal -= t.amount;
-                        if (t.toAccountId === acc.id) bal += t.amount;
-                    }
-                    if (t.type === 'debt') {
-                        if (t.accountId === acc.id) {
-                            if (t.debtType === 'lent' || t.debtType === 'repaid') bal -= t.amount;
-                            if (t.debtType === 'borrowed' || t.debtType === 'returned') bal += t.amount;
-                        }
-                    }
-                });
-            }
-
-            if (row === 'savings') {
-                total += Math.max(0, bal);
-            } else {
-                total += bal;
+                const group = getAssetHistoryGroup(a);
+                values[group] += v; assets += v;
+                addPart(a.id, group, v);
             }
         });
 
-        // Для savings добавляем оверпэй кредиток и излишек хеджа
-        if (row === 'savings') {
-            // Оверпэй по кредитным картам
-            S.accounts.filter(a => a.type === 'credit' && !a.isTransit && (!a.archived || a.closedAt) && isAccountActiveInMonth(a, targetMonthStr)).forEach(a => {
-                let bal = a.initialBalance || 0;
-                S.transactions.filter(t => t.date <= targetEnd && !t.ignoreInStats).forEach(t => {
-                    if (t.type === 'income' && t.accountId === a.id) bal += t.amount;
-                    if (t.type === 'expense' && t.accountId === a.id) bal -= t.amount;
-                    if (t.type === 'transfer') {
-                        if (t.accountId === a.id) bal -= t.amount;
-                        if (t.toAccountId === a.id) bal += t.amount;
-                    }
-                });
-                const limit = a.creditLimit || 0;
-                const overpay = Math.max(0, bal - limit);
-                if (overpay > 0) total += overpay;
-            });
+        values.capital = assets - values.debt;
+        return { source: 'ledger', date: targetEnd, values, composition };
+    }
 
-            // Излишек хеджа
-            if (S.settings.hedgingEnabled) {
-                const hedgeAccs = S.accounts.filter(a => a.hedgeFor && !a.isTransit && (!a.archived || a.closedAt) && isAccountActiveInMonth(a, targetMonthStr));
-                const creditAccs = S.accounts.filter(a => a.type === 'credit' && !a.isTransit && (!a.archived || a.closedAt) && isAccountActiveInMonth(a, targetMonthStr));
+    function getHistoricalCapitalPoint(monthStr) {
+        if (!monthStr) return null;
+        if (monthStr === today().slice(0, 7)) return getCurrentHistoryPoint();
+        const snapPoint = getSnapshotHistoryPoint(getMonthSnapshotForHistory(monthStr));
+        if (snapPoint) return snapPoint;
+        return getLedgerHistoryPoint(monthStr);
+    }
 
-                const hedgeValues = {};
-                hedgeAccs.forEach(h => {
-                    let bal = h.initialBalance || 0;
-                    S.transactions.filter(t => t.date <= targetEnd && !t.ignoreInStats).forEach(t => {
-                        if (t.type === 'income' && t.accountId === h.id) bal += t.amount;
-                        if (t.type === 'expense' && t.accountId === h.id) bal -= t.amount;
-                        if (t.type === 'transfer') {
-                            if (t.accountId === h.id) bal -= t.amount;
-                            if (t.toAccountId === h.id) bal += t.amount;
-                        }
-                    });
-                    if (!hedgeValues[h.hedgeFor]) hedgeValues[h.hedgeFor] = 0;
-                    hedgeValues[h.hedgeFor] += bal;
-                });
+    // Доступно для проверок и возможного использования другими модулями.
+    window.getHistoricalCapitalPoint = function(monthStr) {
+        const point = getHistoricalCapitalPoint(monthStr);
+        if (!point) return null;
+        return { ...point, values: { ...point.values }, composition: point.composition ? point.composition.map(x => ({ ...x })) : point.composition };
+    };
 
-                creditAccs.forEach(a => {
-                    let bal = a.initialBalance || 0;
-                    S.transactions.filter(t => t.date <= targetEnd && !t.ignoreInStats).forEach(t => {
-                        if (t.type === 'income' && t.accountId === a.id) bal += t.amount;
-                        if (t.type === 'expense' && t.accountId === a.id) bal -= t.amount;
-                        if (t.type === 'transfer') {
-                            if (t.accountId === a.id) bal -= t.amount;
-                            if (t.toAccountId === a.id) bal += t.amount;
-                        }
-                    });
-                    const limit = a.creditLimit || 0;
-                    const cardDebt = Math.max(0, limit - bal);
-                    const hedgeTotal = hedgeValues[a.id] || 0;
-                    const surplus = Math.max(0, hedgeTotal - cardDebt);
-                    if (surplus > 0) total += surplus;
-                });
-            }
+    function getHistoricalValue(row, targetMonthStr) {
+        const point = getHistoricalCapitalPoint(targetMonthStr);
+        if (!point) return null;
+
+        if (row.includes('_acc_')) {
+            const kind = row.split('_acc_')[0];
+            const accId = row.split('_acc_')[1];
+            if (!getAcc(accId)) return null;
+            if (!Array.isArray(point.composition)) return null;
+
+            const partSum = group => point.composition
+                .filter(x => x && x.accountId === accId && x.group === group)
+                .reduce((sum, x) => sum + _histNum(x.amount), 0);
+            let result = partSum(kind);
+            // Хеджированные накопления показываем приглушённо в их группе,
+            // хотя в итог они уже не входят (вклад учтён в долге карты).
+            if (kind !== 'debt' && Math.abs(result) < 0.0000001) result = partSum('hedge');
+            return result;
         }
 
-        return hasAnyAccounts ? total : null;
+        if (!['capital', 'cushion', 'pds', 'stocks', 'savings', 'crypto', 'other', 'debt'].includes(row)) return null;
+        return point.values[row];
+    }
+
+    function isEstimatedCapitalCell(rowKey, monthsArr) {
+        const topLevel = ['capital', 'cushion', 'pds', 'stocks', 'savings', 'crypto', 'other', 'debt'].includes(rowKey);
+        const accountDetail = /^(cushion|pds|stocks|savings|debt)_acc_/.test(rowKey);
+        if (!topLevel && !accountDetail) return false;
+        const point = getHistoricalCapitalPoint(monthsArr[monthsArr.length - 1]);
+        return !!(point && point.source === 'ledger');
     }
 
     function calcTableRow(row, monthsArray) {
@@ -1071,22 +947,6 @@
         dynamicSavingsRows.sort((a, b) => a.label.localeCompare(b.label, 'ru'));
         dynamicDebtRows.sort((a, b) => a.label.localeCompare(b.label, 'ru'));
 
-        // Счета с inCushion: true также добавляем в накопления (даже если тип brokerage/iis)
-        S.accounts.forEach(acc => {
-            if ((acc.archived && !acc.closedAt) || acc.isTransit) return;
-            if (acc.hidden && !S.ui.showHidden) return;
-            if (acc.inCushion && !dynamicSavingsRows.some(r => r.key === 'savings_acc_' + acc.id)) {
-                const bank = getBank(acc.bankId);
-                dynamicSavingsRows.push({
-                    key: 'savings_acc_' + acc.id,
-                    label: '↳ ' + (bank ? bank.name + ' - ' : '') + acc.name,
-                    indent: 1,
-                    color: COLORS.savings
-                });
-            }
-        });
-        dynamicSavingsRows.sort((a, b) => a.label.localeCompare(b.label, 'ru'));
-
         // ДИНАМИЧЕСКИЕ СТРОКИ ДЛЯ ИНВЕСТИЦИЙ
         const dynamicInvestmentRows = [];
         
@@ -1219,6 +1079,10 @@
                     }
                 }
 
+                if (display !== '-' && isEstimatedCapitalCell(row.key, monthsArr)) {
+                    display = `<span title="Снимка за этот месяц нет — расчёт по операциям" style="font-style: italic;">≈ ${display}</span>`;
+                }
+
                 const negativeStyle = isSignedFlowRow && typeof val === 'number' && val < 0 ? 'color:var(--red);' : '';
                 tableHtml += `<td style="padding:10px; min-width: 90px; white-space: nowrap; ${negativeStyle}">${display}</td>`;
             });
@@ -1259,6 +1123,14 @@
                 const acc = getAcc(accId);
                 if (acc && acc.hedgeFor && totalVal !== 0 && totalVal !== null && totalVal !== undefined) {
                     displayTotal = `<span style="opacity: 0.5;">${displayTotal}</span>`;
+                }
+            }
+
+            const lastPeriod = periods[periods.length - 1];
+            if (displayTotal !== '-' && lastPeriod) {
+                const lastMonths = lastPeriod.months ? lastPeriod.months : [lastPeriod.dateStr];
+                if (isEstimatedCapitalCell(row.key, lastMonths)) {
+                    displayTotal = `<span title="Снимка за этот месяц нет — расчёт по операциям" style="font-style: italic;">≈ ${displayTotal}</span>`;
                 }
             }
 
@@ -1330,7 +1202,7 @@
                             <option value="ytd" ${window._statsTablePeriod==='ytd'?'selected':''}>С начала года</option>
                         </select>
                     </div>
-                    <div style="font-size: 11px; color: var(--muted); margin-bottom: 8px;">💡 Нажмите на параметр в таблице, чтобы отобразить его на графике.</div>
+                    <div style="font-size: 11px; color: var(--muted); margin-bottom: 8px;">💡 Нажмите на параметр в таблице, чтобы отобразить его на графике. Балансы берутся из снимка за месяц; ≈ — расчётная оценка по операциям, если снимка нет.</div>
                     ${topScrollbarHtml}${tableHtml}
                 </div>
             </div>

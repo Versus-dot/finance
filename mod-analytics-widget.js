@@ -1,8 +1,8 @@
 // ==========================================
-// МОДУЛЬ АНАЛИТИКИ И ДОЛГОВ (mod-analytics-widget.js) v20
+// МОДУЛЬ АНАЛИТИКИ И ДОЛГОВ (mod-analytics-widget.js) v21
 // ==========================================
 (function() {
-    console.log("✅ Модуль виджетов низа главной (mod-analytics-widget.js) v20 загружен");
+    console.log("✅ Модуль виджетов низа главной (mod-analytics-widget.js) v21 загружен");
 
     if (typeof S !== 'undefined' && S.ui) {
         if (S.ui.collapsedAnalytics === undefined) S.ui.collapsedAnalytics = true;
@@ -95,6 +95,12 @@
     window.getCustomCapital = function() {
         let assets = 0, debt = 0, coveredDebt = 0;
         let cushion = 0, pds = 0, investments = 0, savings = 0, crypto = 0, other = 0;
+        // Состав снимка: тот же расчёт, но с вкладом каждого счёта.
+        // Нужен, чтобы будущая история по счетам не расходилась с итогом.
+        const composition = [];
+        const addPart = (accountId, group, amount) => {
+            if (Math.abs(amount) > 0.0000001) composition.push({ accountId, group, amount });
+        };
 
         const hedgesByCard = {};
         if (S.settings.hedgingEnabled) {
@@ -115,6 +121,7 @@
                 if (overpay > 0) {
                     savings += overpay;
                     assets += overpay;
+                    addPart(a.id, 'savings', overpay);
                 }
                 
                 let hedgeTotal = 0;
@@ -128,29 +135,36 @@
                 if (surplus > 0) {
                     savings += surplus;
                     assets += surplus;
+                    addPart(a.id, 'savings', surplus);
                 }
 
-                debt += Math.max(0, cardDebt - covered);
+                const uncovered = Math.max(0, cardDebt - covered);
+                debt += uncovered;
+                addPart(a.id, 'debt', uncovered);
                 coveredDebt += covered;
             } else {
                 if (a.inCushion) {
                     cushion += v;
                     assets += v;
+                    addPart(a.id, 'cushion', v);
                 } else if (S.settings.hedgingEnabled && a.hedgeFor) {
                     // Хедж уже учтен
+                    addPart(a.id, 'hedge', v);
                 } else {
-                    if (a.type === 'pds') pds += v;
-                    else if (['brokerage', 'iis', 'invest_kopilka'].includes(a.type)) investments += v;
-                    else if (['deposit', 'savings', 'finu_wallet', 'debit', 'cash'].includes(a.type)) savings += v;
-                    else if (['crypto_wallet', 'crypto_exchange'].includes(a.type)) crypto += v;
-                    else other += v;
+                    let group = 'other';
+                    if (a.type === 'pds') { pds += v; group = 'pds'; }
+                    else if (['brokerage', 'iis', 'invest_kopilka'].includes(a.type)) { investments += v; group = 'stocks'; }
+                    else if (['deposit', 'savings', 'finu_wallet', 'debit', 'cash'].includes(a.type)) { savings += v; group = 'savings'; }
+                    else if (['crypto_wallet', 'crypto_exchange'].includes(a.type)) { crypto += v; group = 'crypto'; }
+                    else { other += v; }
+                    addPart(a.id, group, v);
                     
                     assets += v;
                 }
             }
         });
 
-        return { net: assets - debt, assets, debt, coveredDebt, cushion, pds, investments, savings, crypto, other };
+        return { net: assets - debt, assets, debt, coveredDebt, cushion, pds, investments, savings, crypto, other, composition };
     };
 
     function getPeriodDates(period, isPrev = false) {
